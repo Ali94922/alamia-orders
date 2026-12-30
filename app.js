@@ -1,0 +1,822 @@
+/* بيانات تجريبية — شركة العلمية للأغذية */
+const SEED_CATS = [
+  {id:'legumes', name:'بقوليات',           sub:'عدس • فول • حمص • لوبيا'},
+  {id:'grains',  name:'محاصيل وحبوب',      sub:'أرز • قمح • شعير • سمسم'},
+  {id:'herbs',   name:'أعشاب طبيعية',      sub:'بابونج • كركديه • نعناع'},
+  {id:'meals',   name:'وجبات جاهزة',       sub:'تسخين دقيقتين — وجبات كاملة'}
+];
+
+const SEED_PRODUCTS = [
+  /* ---------- بقوليات ---------- */
+  {id:1, cat:'legumes', name:'عدس أصفر مصري', unit:'كيلو', price:78,
+   desc:'عدس أصفر مصري درجة أولى، منقّى ومغسول، حبة كاملة من غير شوائب. مناسب للشوربة والكشري.'},
+  {id:2, cat:'legumes', name:'عدس بجبة', unit:'كيلو', price:84,
+   desc:'عدس بجبة كبير الحبة، فرز مصري، لونه بني غامق متجانس. يطبخ بسرعة ومش بيفتح.'},
+  {id:3, cat:'legumes', name:'فول بلدي مدشوش', unit:'كيلو', price:46,
+   desc:'فول بلدي مدشوش خشونة متوسطة، تنظيف يدوي. مناسب للفول المدمس والطبيخ.'},
+  {id:4, cat:'legumes', name:'حمص حبة', unit:'كيلو', price:95,
+   desc:'حمص حبة صحيح، حجم متوسط إلى كبير، منقّى من الحصى والحبات المكسورة.'},
+  {id:5, cat:'legumes', name:'لوبيا بيضاء', unit:'كيلو', price:88,
+   desc:'لوبيا بيضاء ناعمة القشرة، حبة متجانسة، تصلح للطبيخ والسلطات.'},
+  {id:6, cat:'legumes', name:'فاصوليا بيضاء', unit:'كيلو', price:92,
+   desc:'فاصوليا بيضاء كبيرة الحبة، منقّاة يدويًا، لون أبيض ناصع من غير تبقيع.'},
+  {id:7, cat:'legumes', name:'ترمس مصري', unit:'كيلو', price:70,
+   desc:'ترمس حبة كبيرة، مرارة قليلة، جاهز للنقع والسلق.'},
+  {id:8, cat:'legumes', name:'فول صويا', unit:'كيلو', price:55,
+   desc:'فول صويا حبة كاملة، نسبة بروتين عالية، مناسب للتجارة والتصنيع.'},
+
+  /* ---------- محاصيل وحبوب ---------- */
+  {id:9,  cat:'grains', name:'أرز مصري رفيع', unit:'كيلو', price:42,
+   desc:'أرز مصري رفيع الحبة، مضروب ومفرول، من غير رجيع. تعبئة 1 كجم.'},
+  {id:10, cat:'grains', name:'أرز مصري — كرتونة 10 كجم', unit:'كرتونة', price:395,
+   desc:'كرتونة 10 كجم أرز مصري رفيع (10 أكياس × 1 كجم). سعر الكرتونة كاملة.'},
+  {id:11, cat:'grains', name:'قمح بلدي', unit:'كيلو', price:24,
+   desc:'قمح بلدي نضيف، درجة رطوبة منخفضة، مناسب للطحن والتجارة بالجملة.'},
+  {id:12, cat:'grains', name:'ذرة صفراء', unit:'كيلو', price:19,
+   desc:'ذرة صفراء مجففة، حبة سليمة، مناسبة للأعلاف والتصنيع.'},
+  {id:13, cat:'grains', name:'شعير', unit:'كيلو', price:26,
+   desc:'شعير مجروش أو حبة كاملة حسب الطلب، نظيف ومصفّى.'},
+  {id:14, cat:'grains', name:'سمسم مقشور', unit:'كيلو', price:145,
+   desc:'سمسم مقشور أبيض، تحميص خفيف اختياري، رائحة طبيعية قوية.'},
+  {id:15, cat:'grains', name:'حلبة حبة', unit:'كيلو', price:60,
+   desc:'حلبة حبة كاملة، لون ذهبي، منقّاة من الشوائب.'},
+  {id:16, cat:'grains', name:'بذور كتان', unit:'كيلو', price:65,
+   desc:'بذور كتان بني، حبة كاملة، تعبئة محكمة تحافظ على الزيوت الطبيعية.'},
+
+  /* ---------- أعشاب طبيعية ---------- */
+  {id:17, cat:'herbs', name:'بابونج مجفف', unit:'كيلو', price:320,
+   desc:'زهور بابونج مجففة طبيعيًا في الظل، لونها ذهبي ورائحتها قوية. من غير إضافات.'},
+  {id:18, cat:'herbs', name:'كركديه', unit:'كيلو', price:240,
+   desc:'كركديه أحمر فاتح اللون، أوراق كبيرة، تجفيف طبيعي يحافظ على اللون والحموضة.'},
+  {id:19, cat:'herbs', name:'نعناع مجفف', unit:'كيلو', price:260,
+   desc:'نعناع بلدي مجفف، ورق كامل مش مفروم، رائحة نفّاذة.'},
+  {id:20, cat:'herbs', name:'ينسون', unit:'كيلو', price:210,
+   desc:'ينسون حبة نظيفة، رائحة حلوة، مناسب للتحويج والمشروبات.'},
+  {id:21, cat:'herbs', name:'حبة البركة', unit:'كيلو', price:180,
+   desc:'حبة البركة (الحبة السوداء) مصري، حبة لامعة ونسبة زيوت عالية.'},
+  {id:22, cat:'herbs', name:'زعتر بلدي', unit:'كيلو', price:150,
+   desc:'زعتر بلدي مجفف، أوراق خضراء، من غير ملح ولا إضافات.'},
+  {id:23, cat:'herbs', name:'إكليل الجبل (روزماري)', unit:'كيلو', price:190,
+   desc:'روزماري مجفف، أوراق إبرية كاملة، رائحة قوية، مناسب للتوابل واللحوم.'},
+  {id:24, cat:'herbs', name:'شمر', unit:'كيلو', price:175,
+   desc:'بذور شمر نظيفة، طعم حلو خفيف، تستخدم في المشروبات والتوابل.'},
+
+  /* ---------- وجبات جاهزة ---------- */
+  {id:25, cat:'meals', name:'كشري بالصلصة', unit:'وجبة 400 جم', price:65,
+   desc:'كشري مصري: أرز وعدس ومكرونة، مع صلصة طماطم وبصل مقلي. تسخين دقيقتين في الميكروويف.'},
+  {id:26, cat:'meals', name:'ملوخية بالفراخ', unit:'وجبة 400 جم', price:95,
+   desc:'ملوخية خضراء بالفراخ البلدية، مسبكة على الطريقة المصرية، مع أرز أبيض.'},
+  {id:27, cat:'meals', name:'بامية باللحمة', unit:'وجبة 400 جم', price:120,
+   desc:'بامية صغيرة باللحمة الضاني وصلصة طماطم، طبيخ بيتي على نار هادية.'},
+  {id:28, cat:'meals', name:'محشي ورق عنب', unit:'وجبة 400 جم', price:110,
+   desc:'ورق عنب محشي أرز بالبقدونس والطماطم، محشي يدوي بزيت زيتون مع صلصة.'},
+  {id:29, cat:'meals', name:'كفتة بالصوص', unit:'وجبة 400 جم', price:130,
+   desc:'كفتة لحمة بلدي مشوية في صينية مع صلصة طماطم وبطاطس، تكفي فرد.'},
+  {id:30, cat:'meals', name:'شوربة عدس', unit:'وجبة 400 جم', price:45,
+   desc:'شوربة عدس أصفر كريمية مع كمون وليمون، جاهزة على النار في 3 دقائق.'}
+];
+
+/* ================= التطبيق ================= */
+const CART_KEY = 'alamia_cart_v1';
+const ORD_KEY  = 'alamia_orders_v1';
+const state = { cat: 'all', q: '', adminTab: 'items', adminFilter: 'all' };
+
+const $ = s => document.querySelector(s);
+const _mem = {};
+const LS = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; }
+  catch (e) { return { getItem: k => (k in _mem ? _mem[k] : null), setItem: (k, v) => { _mem[k] = String(v); }, removeItem: k => { delete _mem[k]; } }; } })();
+const app = () => document.getElementById('app');
+const P = id => PRODUCTS.find(p => String(p.id) === String(id));
+const money = n => Number(n).toLocaleString('en-US');
+const catName = id => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
+const MENU = () => PRODUCTS.filter(p => p.visible !== false);
+const imgFor = p => p.img || ph(p.cat);
+const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+
+/* ---------- تخزين محلي: IndexedDB مع بديل localStorage ---------- */
+const DB_NAME = 'alamia_db_v1', STORE = 'kv';
+let _dbp = null;
+function idb() {
+  if (_dbp) return _dbp;
+  _dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+      r.onblocked = () => rej(new Error('blocked'));
+    } catch (e) { rej(e); }
+  });
+  return _dbp;
+}
+async function kvGet(k) {
+  try {
+    const db = await idb();
+    const v = await new Promise((res, rej) => {
+      const t = db.transaction(STORE, 'readonly').objectStore(STORE).get(k);
+      t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error);
+    });
+    if (v !== undefined && v !== null) return v;
+  } catch (e) {}
+  try { const raw = LS.getItem('alamia_' + k); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+async function kvSet(k, v) {
+  try {
+    const db = await idb();
+    await new Promise((res, rej) => {
+      const t = db.transaction(STORE, 'readwrite').objectStore(STORE).put(v, k);
+      t.onsuccess = () => res(); t.onerror = () => rej(t.error);
+    });
+    return true;
+  } catch (e) {
+    try { LS.setItem('alamia_' + k, JSON.stringify(v)); return true; } catch (e2) { toast('المتصفح رفض يحفظ التعديل'); return false; }
+  }
+}
+
+/* ---------- بيانات المنيو ---------- */
+let CATS = SEED_CATS.slice();
+let PRODUCTS = [];
+let dataReady = false;
+
+async function loadData() {
+  const c = await kvGet('cats');
+  const p = await kvGet('products');
+  if (Array.isArray(c) && c.length) CATS = c;
+  if (Array.isArray(p) && p.length) {
+    PRODUCTS = p.map(x => ({ ...x, visible: x.visible !== false }));
+  } else {
+    PRODUCTS = SEED_PRODUCTS.map(x => ({ ...x, visible: true }));
+    await kvSet('products', PRODUCTS);
+  }
+  dataReady = true;
+}
+const saveProducts = () => kvSet('products', PRODUCTS);
+const saveCats = () => kvSet('cats', CATS);
+
+/* ---------- السلة والأوردرات ---------- */
+function getCart() { try { return JSON.parse(LS.getItem(CART_KEY)) || {}; } catch (e) { return {}; } }
+function setCart(c) { LS.setItem(CART_KEY, JSON.stringify(c)); }
+function getOrders() { try { return JSON.parse(LS.getItem(ORD_KEY)) || []; } catch (e) { return []; } }
+function setOrders(o) { LS.setItem(ORD_KEY, JSON.stringify(o)); }
+function cartCount() { const c = getCart(); return Object.values(c).reduce((a, b) => a + b, 0); }
+function cartTotal() { const c = getCart(); return Object.keys(c).reduce((s, id) => s + (P(id) ? P(id).price * c[id] : 0), 0); }
+
+/* ---------- صور بديلة (SVG) ---------- */
+function ph(cat) {
+  const pal = {
+    legumes: ['#EFF3E2', '#D8E3C1', '#7E9A55'],
+    grains:  ['#FBF2DC', '#EEDCB0', '#AE8845'],
+    herbs:   ['#E9F3E7', '#CDE5C9', '#5A8A53'],
+    meals:   ['#FBEFE4', '#F2D7C2', '#B2754A']
+  }[cat] || ['#F1F1EC', '#DDDDD3', '#8A8A7A'];
+  const c = pal[2];
+  const icons = {
+    legumes: `<g fill="${c}" opacity=".5">
+      <ellipse cx="150" cy="160" rx="44" ry="31" transform="rotate(-22 150 160)"/>
+      <ellipse cx="252" cy="150" rx="40" ry="28" transform="rotate(16 252 150)"/>
+      <ellipse cx="200" cy="238" rx="44" ry="31" transform="rotate(-8 200 238)"/>
+      <ellipse cx="146" cy="258" rx="26" ry="19" transform="rotate(30 146 258)"/></g>`,
+    grains: `<g stroke="${c}" stroke-width="7" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M200 300 L200 120"/></g>
+      <g fill="${c}" opacity=".5">
+      <ellipse cx="176" cy="150" rx="24" ry="14" transform="rotate(-30 176 150)"/>
+      <ellipse cx="224" cy="150" rx="24" ry="14" transform="rotate(30 224 150)"/>
+      <ellipse cx="176" cy="192" rx="24" ry="14" transform="rotate(-30 176 192)"/>
+      <ellipse cx="224" cy="192" rx="24" ry="14" transform="rotate(30 224 192)"/>
+      <ellipse cx="176" cy="234" rx="24" ry="14" transform="rotate(-30 176 234)"/>
+      <ellipse cx="224" cy="234" rx="24" ry="14" transform="rotate(30 224 234)"/>
+      <ellipse cx="200" cy="108" rx="15" ry="22"/></g>`,
+    herbs: `<g fill="${c}" opacity=".5">
+      <path d="M200 300 C120 268 118 176 200 112 C282 176 280 268 200 300 Z"/>
+      <path d="M200 296 L200 132" stroke="${pal[1]}" stroke-width="6" opacity=".9"/></g>`,
+    meals: `<g fill="${c}" opacity=".5">
+      <path d="M112 200 h176 a88 88 0 0 1 -176 0 Z"/>
+      <rect x="150" y="292" width="100" height="14" rx="7"/></g>
+      <g stroke="${c}" stroke-width="9" stroke-linecap="round" opacity=".38" fill="none">
+      <path d="M170 150 q14 -22 0 -44"/><path d="M200 140 q14 -24 0 -48"/><path d="M230 150 q14 -22 0 -44"/></g>`
+  }[cat] || `<g fill="${c}" opacity=".45"><rect x="120" y="120" width="160" height="160" rx="26"/></g>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" viewBox="0 0 400 400">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${pal[0]}"/><stop offset="1" stop-color="${pal[1]}"/></linearGradient></defs>
+    <rect width="400" height="400" fill="url(#g)"/>
+    <circle cx="330" cy="70" r="60" fill="#ffffff" opacity=".28"/>
+    <circle cx="64" cy="330" r="44" fill="#ffffff" opacity=".2"/>
+    ${icons}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/* ---------- مساعدات ---------- */
+function fmtTime(iso) {
+  const d = new Date(iso);
+  const h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()}/${d.getMonth() + 1} — ${(h % 12) || 12}:${m} ${h < 12 ? 'ص' : 'م'}`;
+}
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return 'منذ لحظات';
+  const m = Math.round(s / 60);
+  if (m < 60) return `منذ ${m} دقيقة`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `منذ ${h} ساعة`;
+  const dd = Math.round(h / 24);
+  return dd === 1 ? 'منذ يوم' : `منذ ${dd} أيام`;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.firstElementChild.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('on'), 2000);
+}
+
+/* ---------- السلة ---------- */
+function addToCart(id, qty = 1) {
+  const c = getCart(); c[id] = (c[id] || 0) + qty; setCart(c);
+  toast(`تمت إضافة ${P(id).name} للسلة`);
+}
+function setQty(id, qty) {
+  const c = getCart();
+  if (qty <= 0) delete c[id]; else c[id] = qty;
+  setCart(c);
+}
+
+/* ---------- أيقونات ---------- */
+const ICON = {
+  search: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`,
+  plus: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`,
+  bag: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.4 11.2a1.6 1.6 0 0 1-1.6 1.8H6.2a1.6 1.6 0 0 1-1.6-1.8L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>`,
+  tick: `<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>`,
+  trash: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>`,
+  info: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`,
+  box: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>`,
+  gear: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6 2 2 0 1 1 14 4.6a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4Z"/></svg>`
+};
+
+/* ---------- الهيدر ---------- */
+function topBar() {
+  return `<div class="top">
+    <div class="brand">
+      <div class="logo">ع</div>
+      <div class="brand-txt">
+        <h1>العلمية للأغذية</h1>
+        <p>محاصيل • بقوليات • أعشاب طبيعية • وجبات جاهزة</p>
+      </div>
+    </div>
+    <div class="demo-badge"><span></span> نسخة تجريبية — الأسعار للعرض فقط</div>
+    ${navigator.onLine === false ? '<div class="offline-pill">أوفلاين — بتشوف نسخة محفوظة على الجهاز</div>' : ''}
+  </div>`;
+}
+
+function cartBar() {
+  const n = cartCount(); if (!n) return '';
+  return `<div class="cartbar"><div class="cartbar-in">
+    <div class="cbi-right"><span class="n">${n} ${n === 1 ? 'صنف' : 'أصناف'} في السلة</span><span class="t">${money(cartTotal())} ج.م</span></div>
+    <a class="go" href="#/cart">عرض السلة ${ICON.bag}</a>
+  </div></div>`;
+}
+
+function foot() {
+  return `<div class="foot">
+    <b>العلمية للأغذية</b> — سموحة، ٢٤ شارع فوزي معاذ، الإسكندرية<br>
+    الأسعار المعروضة تجريبية لأغراض العرض فقط<br>
+    <a href="#/admin">لوحة التحكم</a>
+  </div>`;
+}
+
+/* ---------- المنيو ---------- */
+function productCard(p) {
+  const q = getCart()[p.id] || 0;
+  return `<div class="card">
+    <a class="thumb" href="#/p/${p.id}">
+      <img src="${imgFor(p)}" alt="${esc(p.name)}" loading="lazy">
+      <span class="unit-tag">${esc(p.unit)}</span>
+    </a>
+    <div class="card-body">
+      <a href="#/p/${p.id}"><h3>${esc(p.name)}</h3></a>
+      <div class="price-row">
+        <span class="price">${money(p.price)} <small>ج.م</small></span>
+        ${q ? `<div class="mini-step">
+            <button data-act="dec" data-id="${p.id}" aria-label="تقليل">−</button><b>${q}</b>
+            <button data-act="inc" data-id="${p.id}" aria-label="زيادة">+</button></div>`
+          : `<button class="add" data-act="add" data-id="${p.id}" aria-label="أضف للسلة">${ICON.plus}</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+function gridFor(cat) {
+  const q = state.q.trim();
+  let list = MENU().filter(p => (cat === 'all' || p.cat === cat));
+  if (q) list = MENU().filter(p => p.name.includes(q) || (p.desc || '').includes(q));
+  if (!list.length) return `<div class="empty"><div class="ic">${ICON.box}</div><h3>مفيش منتج هنا</h3><p>${q ? 'جرّب كلمة تانية زي «عدس» أو «بابونج»' : 'ضيف أصناف من لوحة التحكم'}</p></div>`;
+  return `<div class="grid">${list.map(productCard).join('')}</div>`;
+}
+
+function gridsHtml() {
+  if (state.q.trim()) {
+    const n = MENU().filter(p => p.name.includes(state.q.trim()) || (p.desc || '').includes(state.q.trim())).length;
+    return `<div class="section-head"><h2>نتايج البحث</h2><span>${n} منتج</span></div>${gridFor('all')}`;
+  }
+  const cats = state.cat === 'all' ? CATS : CATS.filter(c => c.id === state.cat);
+  const html = cats.map(c => {
+    if (!MENU().some(p => p.cat === c.id)) return '';
+    return `<div class="section-head"><h2>${esc(c.name)}</h2><span>${esc(c.sub || '')}</span></div>${gridFor(c.id)}`;
+  }).join('');
+  return html || gridFor('all');
+}
+
+function viewHome() {
+  const chips = [{ id: 'all', name: 'الكل' }, ...CATS]
+    .map(c => `<button class="chip ${state.cat === c.id ? 'on' : ''}" data-act="cat" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
+  return `${topBar()}
+    <div class="search-wrap"><div class="search">${ICON.search}
+      <input id="q" type="search" placeholder="ابحث عن منتج… عدس، أرز، بابونج" value="${esc(state.q)}">
+    </div></div>
+    <div class="chips">${chips}</div>
+    <div id="grids">${gridsHtml()}</div>
+    ${foot()}
+    ${cartBar()}`;
+}
+
+/* ---------- صفحة الصنف ---------- */
+let pQty = 1;
+function viewProduct(id) {
+  const p = P(id);
+  if (!p) return `${topBar()}<div class="empty"><h3>الصنف مش موجود</h3><p>ارجع للمنيو واختار تاني</p><a class="btn" href="#/">المنيو</a></div>`;
+  const q = getCart()[p.id] || 0;
+  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>${esc(p.name)}</h1></div>
+    <div class="pd-hero"><img src="${imgFor(p)}" alt="${esc(p.name)}"></div>
+    <div class="pd-body">
+      <div class="pd-meta"><span class="pill">${esc(catName(p.cat))}</span><span class="pill gold">متاح للتوريد</span></div>
+      <div class="pd-price">${money(p.price)} <small>ج.م / ${esc(p.unit)}</small></div>
+      <p class="pd-desc">${esc(p.desc || '')}</p>
+      <div class="note">${ICON.info}<span>السعر تجريبي للعرض. السعر النهائي بيتحدد حسب الكمية وطريقة التوريد.</span></div>
+      <div class="note" style="background:#F4F7F1;border-color:#D8E3D3;color:#3F5A42">${ICON.info}<span>وحدة البيع: <b>${esc(p.unit)}</b> — للجملة والكميات الكبيرة كلمنا.</span></div>
+    </div>
+    <div class="pd-actions"><div class="pd-actions-in">
+      <div class="step"><button data-act="decp" data-id="${p.id}">−</button><b id="pq">${q || 1}</b><button data-act="incp" data-id="${p.id}">+</button></div>
+      <button class="btn" data-act="addp" data-id="${p.id}">${ICON.bag} أضف للسلة</button>
+    </div></div>
+    ${cartBar()}`;
+}
+
+/* ---------- السلة ---------- */
+function viewCart() {
+  const c = getCart();
+  const ids = Object.keys(c).filter(id => P(id));
+  if (!ids.length) {
+    return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>السلة</h1></div>
+      <div class="empty"><div class="ic">${ICON.bag}</div><h3>السلة فاضية</h3><p>اختار منتجات من المنيو وابدأ أوردر</p>
+      <a class="btn" href="#/" style="display:inline-flex;padding:11px 22px">اتفرج على المنيو</a></div>${foot()}`;
+  }
+  const lines = ids.map(id => {
+    const p = P(id), q = c[id];
+    return `<div class="line">
+      <img src="${imgFor(p)}" alt="">
+      <div class="li">
+        <h4>${esc(p.name)}</h4>
+        <p>${money(p.price)} ج.م / ${esc(p.unit)}</p>
+        <b>${money(p.price * q)} ج.م</b>
+      </div>
+      <div class="line-side">
+        <div class="mini-step"><button data-act="dec" data-id="${id}">−</button><b>${q}</b><button data-act="inc" data-id="${id}">+</button></div>
+        <button class="rm" data-act="rm" data-id="${id}">${ICON.trash} شيل</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>السلة</h1><span class="badge-count">${ids.length} أصناف</span></div>
+
+  <div class="block"><div class="block-h">المنتجات <small>${ids.length} أصناف</small></div>${lines}</div>
+
+  <div class="block">
+    <div class="block-h">بيانات العميل <small>مطلوبة لتأكيد الأوردر</small></div>
+    <div class="field" id="f-name"><label>الاسم</label><input id="c-name" placeholder="اسم العميل أو المحل"><div class="err">اكتب الاسم (٣ حروف على الأقل)</div></div>
+    <div class="field" id="f-phone"><label>التليفون</label><input id="c-phone" type="tel" inputmode="numeric" placeholder="01xxxxxxxxx"><div class="err">رقم موبايل مصري — 11 رقم يبدأ بـ 01</div></div>
+    <div class="field" id="f-addr"><label>العنوان</label><input id="c-addr" placeholder="المحافظة، المنطقة، الشارع"><div class="err">اكتب العنوان بالتفصيل</div></div>
+    <div class="field"><label>ملاحظات (اختياري)</label><textarea id="c-notes" placeholder="ميعاد التوصيل، تفاصيل الطلب، اسم المحل…"></textarea></div>
+  </div>
+
+  <div class="block">
+    <div class="block-h">ملخص الأوردر</div>
+    <div class="sum"><span>عدد الأصناف</span><span>${ids.length}</span></div>
+    <div class="sum"><span>عدد الوحدات</span><span>${cartCount()}</span></div>
+    <div class="sum"><span>التوصيل</span><span>يتحدد مع فريق المبيعات</span></div>
+    <div class="sum total"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
+    <div class="pad"><button class="btn wide" data-act="submit">إرسال الأوردر</button></div>
+  </div>
+  <div class="admin-note">الأسعار تجريبية للعرض. الأوردر بيتسجل على المتصفح ده وهنكلمك على التليفون لتأكيد التفاصيل والتوصيل.</div>
+  ${foot()}`;
+}
+
+/* ---------- إرسال أوردر ---------- */
+function submitOrder() {
+  const name = $('#c-name').value.trim();
+  const phone = $('#c-phone').value.replace(/[\s-]/g, '');
+  const addr = $('#c-addr').value.trim();
+  const notes = $('#c-notes').value.trim();
+  const bad = [];
+  const mark = (fid, ok) => { $('#' + fid).classList.toggle('bad', !ok); if (!ok) bad.push(fid); };
+  mark('f-name', name.length >= 3);
+  mark('f-phone', /^01\d{9}$/.test(phone));
+  mark('f-addr', addr.length >= 8);
+  if (bad.length) { $('#' + bad[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+
+  const c = getCart();
+  const items = Object.keys(c).filter(id => P(id)).map(id => ({ id: P(id).id, name: P(id).name, unit: P(id).unit, price: P(id).price, qty: c[id] }));
+  const orders = getOrders();
+  const now = new Date();
+  const day = orders.filter(o => new Date(o.createdAt).toDateString() === now.toDateString()).length + 1;
+  const code = `ORD-${String(now.getDate()).padStart(2, '0')}${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(3, '0')}`;
+  const order = {
+    id: 'o' + Date.now(), code, createdAt: now.toISOString(), status: 'new',
+    customer: { name, phone, address: addr, notes }, items,
+    total: items.reduce((s, i) => s + i.price * i.qty, 0)
+  };
+  orders.unshift(order); setOrders(orders); setCart({});
+  location.hash = '#/done/' + order.id;
+}
+
+/* ---------- تأكيد الأوردر ---------- */
+function viewDone(id) {
+  const o = getOrders().find(x => x.id === id);
+  if (!o) return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>الأوردر</h1></div>
+    <div class="empty"><h3>مش لاقي الأوردر ده</h3><p>يمكن الأوردر اتشال من المتصفح</p><a class="btn" href="#/">المنيو</a></div>`;
+  const rows = o.items.map(i => `<div><span>${esc(i.name)} × ${i.qty}</span><span>${money(i.price * i.qty)} ج.م</span></div>`).join('');
+  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>تم الإرسال</h1></div>
+    <div class="done">
+      <div class="tick">${ICON.tick}</div>
+      <h2>تم استلام أوردرك</h2>
+      <p>سجّلنا أوردرك باسم <b>${esc(o.customer.name)}</b><br>وهنكلمك على <b dir="ltr">${esc(o.customer.phone)}</b> لتأكيد التفاصيل والتوصيل.</p>
+      <div class="ordno">${o.code}</div>
+    </div>
+    <div class="block" style="margin-top:18px">
+      <div class="block-h">ملخص الأوردر <small>${fmtTime(o.createdAt)}</small></div>
+      <div class="items-mini" style="padding-top:8px">${rows}</div>
+      <div class="sum total"><span>الإجمالي</span><b>${money(o.total)} ج.م</b></div>
+      <div style="height:10px"></div>
+    </div>
+    <div class="block">
+      <div class="block-h">بيانات التوصيل</div>
+      <div class="items-mini" style="padding-top:8px">
+        <div><span>العنوان</span><span style="text-align:left">${esc(o.customer.address)}</span></div>
+        ${o.customer.notes ? `<div><span>ملاحظات</span><span style="text-align:left">${esc(o.customer.notes)}</span></div>` : ''}
+        <div><span>الحالة</span><span style="text-align:left">جديد — في انتظار التواصل</span></div>
+      </div>
+      <div style="height:10px"></div>
+    </div>
+    <div class="pad" style="padding:0 16px"><a class="btn wide" href="#/" style="display:flex">كمّل تسوق</a></div>
+    ${foot()}`;
+}
+
+/* ================= لوحة التحكم ================= */
+function adminHead(sub) {
+  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>لوحة التحكم</h1><span class="badge-count">${sub}</span></div>
+  <div class="admin-banner">${ICON.info}<span>التعديلات بتتحفظ على المتصفح ده بس (على نفس الجهاز). مش متزامنة مع أجهزة تانية ولا مع السيرفر.</span></div>`;
+}
+
+function adminTabs() {
+  return `<div class="tabs">
+    <button class="tab ${state.adminTab === 'items' ? 'on' : ''}" data-act="atab" data-t="items">الأصناف (${PRODUCTS.length})</button>
+    <button class="tab ${state.adminTab === 'orders' ? 'on' : ''}" data-act="atab" data-t="orders">الأوردرات (${getOrders().length})</button>
+  </div>`;
+}
+function viewAdmin() {
+  return state.adminTab === 'orders' ? adminOrders() : adminItems();
+}
+
+function adminItems() {
+  const rows = PRODUCTS.length ? PRODUCTS.map(p => `
+    <div class="aitem">
+      <img src="${imgFor(p)}" alt="">
+      <div class="ai">
+        <h4>${esc(p.name)}</h4>
+        <div class="aimeta"><b>${money(p.price)} ج.م</b><span>${esc(p.unit)}</span><span>${esc(catName(p.cat))}</span>${p.visible === false ? '<span class="offtag">مخفي</span>' : ''}</div>
+      </div>
+      <div class="aia">
+        <button class="mini" data-act="ptoggle" data-id="${p.id}">${p.visible === false ? 'إظهار' : 'إخفاء'}</button>
+        <a class="mini edit" href="#/admin/edit/${p.id}">تعديل</a>
+        <button class="mini del" data-act="pdel" data-id="${p.id}">حذف</button>
+      </div>
+    </div>`).join('') : `<div class="empty"><div class="ic">${ICON.box}</div><h3>مفيش أصناف</h3><p>ابدأ بإضافة صنف جديد</p></div>`;
+
+  return `${adminHead(PRODUCTS.length + ' صنف')}
+    ${adminTabs()}
+    <div class="pad" style="padding:0 16px 12px"><a class="btn wide" href="#/admin/new" style="display:flex">+ إضافة صنف جديد</a></div>
+    <div class="alist">${rows}</div>
+    <div class="block">
+      <div class="block-h">نسخة احتياطية من المنيو <small>JSON</small></div>
+      <div class="pad" style="display:flex;gap:8px;padding:12px 14px">
+        <button class="mini" data-act="pexport" style="flex:1;padding:10px">تصدير المنيو</button>
+        <label class="mini" style="flex:1;padding:10px;text-align:center;position:relative;overflow:hidden">استيراد منيو
+          <input type="file" accept="application/json,.json" id="import-file" style="position:absolute;inset:0;opacity:0;font-size:0">
+        </label>
+      </div>
+    </div>
+    <div class="admin-note">الأسعار والأصناف هنا للعرض التجريبي. في النسخة النهائية البيانات بتتحفظ على سيرفر مشترك ولوحة إدارة بكلمة سر.</div>
+    ${foot()}`;
+}
+
+let pendingImg = null, pendingImgCleared = false;
+function viewItemForm(id) {
+  const isNew = id === 'new';
+  const p = isNew ? { name: '', price: '', unit: 'كيلو', cat: (CATS[0] || {}).id, desc: '', visible: true, img: '' } : P(id);
+  if (!p) return `${adminHead('')}<div class="empty"><h3>الصنف مش موجود</h3><a class="btn" href="#/admin">رجوع</a></div>`;
+  pendingImg = null; pendingImgCleared = false;
+  const catOpts = CATS.map(c => `<option value="${c.id}" ${c.id === p.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  return `${adminHead(isNew ? 'صنف جديد' : 'تعديل صنف')}
+    <div class="block">
+      <div class="block-h">بيانات الصنف</div>
+      <div class="field"><label>الاسم</label><input id="p-name" value="${esc(p.name)}" placeholder="مثال: عدس أصفر مصري"></div>
+      <div class="field"><label>السعر (ج.م)</label><input id="p-price" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(p.price)}" placeholder="0"></div>
+      <div class="field"><label>الوحدة</label><input id="p-unit" value="${esc(p.unit)}" placeholder="كيلو / كرتونة / وجبة"></div>
+      <div class="field"><label>القسم</label><select id="p-cat">${catOpts}<option value="__new">+ قسم جديد…</option></select></div>
+      <div class="field" id="newcat-wrap" style="display:none"><label>اسم القسم الجديد</label><input id="p-newcat" placeholder="مثال: توابل"></div>
+      <div class="field"><label>الوصف (اختياري)</label><textarea id="p-desc" placeholder="وصف قصير للصنف">${esc(p.desc || '')}</textarea></div>
+    </div>
+    <div class="block">
+      <div class="block-h">الصورة</div>
+      <div class="imgpick">
+        <img id="p-img-prev" src="${p.img || ph(p.cat)}" alt="">
+        <div class="imgpick-btns">
+          <label class="mini" style="position:relative;overflow:hidden">رفع صورة من الجهاز
+            <input type="file" accept="image/*" id="p-img-file" style="position:absolute;inset:0;opacity:0;font-size:0">
+          </label>
+          <button class="mini del" data-act="imgclear">حذف الصورة</button>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="block-h">الحالة</div>
+      <label class="switchrow"><span>ظاهر في المنيو</span>
+        <span class="switch"><input type="checkbox" id="p-visible" ${p.visible === false ? '' : 'checked'}><i></i></span>
+      </label>
+    </div>
+    <div class="pad" style="padding:0 16px 10px"><button class="btn wide" data-act="psave" data-id="${isNew ? 'new' : p.id}">حفظ</button></div>
+    ${!isNew ? `<div class="pad" style="padding:0 16px 24px"><button class="mini del wide" data-act="pdel" data-id="${p.id}" style="width:100%;padding:12px">حذف الصنف نهائيًا</button></div>` : ''}
+    ${foot()}`;
+}
+
+function readImageFile(file, cb) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 900;
+      let w = img.width, h = img.height;
+      if (Math.max(w, h) > max) { const s = max / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      cb(cv.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => toast('الصورة مش مقروءة');
+    img.src = fr.result;
+  };
+  fr.onerror = () => toast('مش قدرنا نقرأ الملف');
+  fr.readAsDataURL(file);
+}
+
+async function saveItem(id) {
+  const name = $('#p-name').value.trim();
+  const price = Number($('#p-price').value);
+  const unit = $('#p-unit').value.trim() || 'وحدة';
+  const desc = $('#p-desc').value.trim();
+  const visible = $('#p-visible').checked;
+  let cat = $('#p-cat').value;
+  if (!name) { toast('اكتب اسم الصنف'); $('#p-name').focus(); return; }
+  if (!(price >= 0) || $('#p-price').value === '') { toast('اكتب سعر صحيح'); $('#p-price').focus(); return; }
+  if (cat === '__new') {
+    const nm = ($('#p-newcat').value || '').trim();
+    if (!nm) { toast('اكتب اسم القسم الجديد'); $('#p-newcat').focus(); return; }
+    let ex = CATS.find(c => c.name === nm);
+    if (!ex) { ex = { id: 'c' + Date.now(), name: nm, sub: '' }; CATS.push(ex); await saveCats(); }
+    cat = ex.id;
+  }
+  const isNew = id === 'new';
+  const old = isNew ? null : P(id);
+  const item = {
+    id: isNew ? Date.now() : old.id,
+    name, price, unit, cat, desc, visible,
+    img: pendingImgCleared ? '' : (pendingImg || (old && old.img) || '')
+  };
+  if (isNew) PRODUCTS.unshift(item);
+  else PRODUCTS = PRODUCTS.map(p => String(p.id) === String(item.id) ? item : p);
+  const ok = await saveProducts();
+  if (ok) toast(isNew ? 'تم إضافة الصنف ✓' : 'تم حفظ التعديل ✓');
+  if (location.hash === '#/admin') route(); else location.hash = '#/admin';
+}
+
+async function deleteItem(id) {
+  const p = P(id);
+  if (!p) return;
+  if (!confirm(`حذف «${p.name}» نهائيًا؟`)) return;
+  PRODUCTS = PRODUCTS.filter(x => String(x.id) !== String(id));
+  const c = getCart(); delete c[id]; setCart(c);
+  await saveProducts();
+  toast('تم حذف الصنف');
+  if (location.hash === '#/admin') route(); else location.hash = '#/admin';
+}
+
+/* ---------- أوردرات ---------- */
+function adminOrders() {
+  const all = getOrders();
+  const f = state.adminFilter;
+  const list = f === 'all' ? all : all.filter(o => o.status === f);
+  const newN = all.filter(o => o.status === 'new').length;
+  const doneN = all.filter(o => o.status === 'contacted').length;
+
+  const cards = list.length ? list.map(o => {
+    const items = o.items.map(i => `<div class="row"><span class="k">${i.qty}×</span><span class="v">${esc(i.name)} <span style="color:#8A968A">(${esc(i.unit)})</span></span><span style="font-weight:800;color:#17532E">${money(i.price * i.qty)}</span></div>`).join('');
+    return `<div class="order">
+      <div class="order-h">
+        <div><div class="no">${o.code}</div><div class="time">${ago(o.createdAt)} — ${fmtTime(o.createdAt)}</div></div>
+        <span class="status ${o.status}">${o.status === 'new' ? 'جديد' : 'تم التواصل'}</span>
+      </div>
+      <div class="order-b">
+        <div class="row"><span class="k">العميل</span><span class="v">${esc(o.customer.name)}</span></div>
+        <div class="row"><span class="k">تليفون</span><span class="v" dir="ltr" style="text-align:right">${esc(o.customer.phone)}</span></div>
+        <div class="row"><span class="k">العنوان</span><span class="v">${esc(o.customer.address)}</span></div>
+        ${o.customer.notes ? `<div class="row"><span class="k">ملاحظات</span><span class="v">${esc(o.customer.notes)}</span></div>` : ''}
+        <div style="border-top:1px dashed #E9E2D2;margin:5px 0 3px"></div>
+        ${items}
+      </div>
+      <div class="order-f">
+        <button class="sbtn ${o.status === 'contacted' ? 'undo' : ''}" data-act="toggle" data-id="${o.id}">
+          ${o.status === 'new' ? 'تم التواصل ✓' : 'رجّع جديد'}</button>
+        <span class="tot">${money(o.total)} ج.م</span>
+      </div>
+    </div>`;
+  }).join('') : `<div class="empty"><div class="ic">${ICON.box}</div><h3>مفيش أوردرات هنا</h3><p>${f === 'new' ? 'مفيش أوردرات جديدة حاليًا' : 'لسه مفيش أوردر في الحالة دي'}</p></div>`;
+
+  const tab = (k, label, n) => `<button class="tab ${f === k ? 'on' : ''}" data-act="afilter" data-f="${k}">${label}${n !== null ? ' (' + n + ')' : ''}</button>`;
+
+  return `${adminHead(all.length + ' أوردر')}
+    ${adminTabs()}
+    <div class="stats">
+      <div class="stat"><b>${all.length}</b><span>إجمالي الأوردرات</span></div>
+      <div class="stat"><b style="color:#A6611C">${newN}</b><span>جديد</span></div>
+      <div class="stat"><b>${doneN}</b><span>تم التواصل</span></div>
+    </div>
+    <div class="tabs">${tab('all', 'الكل', all.length)}${tab('new', 'جديد', newN)}${tab('contacted', 'تم التواصل', doneN)}</div>
+    ${cards}
+    <div class="admin-note">الأوردرات محفوظة على المتصفح ده (نسخة عرض محلية).<br>في النسخة النهائية بتوصل على لوحة الإدارة + إشعار واتساب.</div>
+    ${foot()}`;
+}
+
+/* ---------- الراوتر ---------- */
+function route(keepScroll) {
+  const y = window.scrollY;
+  const parts = (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
+  let html;
+  if (!dataReady) html = `<div class="empty" style="padding-top:80px"><h3>لحظة…</h3><p>بنجهز المنيو</p></div>`;
+  else if (parts[0] === 'p' && parts[1]) { pQty = 1; html = viewProduct(parts[1]); }
+  else if (parts[0] === 'cart') html = viewCart();
+  else if (parts[0] === 'done' && parts[1]) html = viewDone(parts[1]);
+  else if (parts[0] === 'admin' && parts[1] === 'new') html = viewItemForm('new');
+  else if (parts[0] === 'admin' && parts[1] === 'edit' && parts[2]) html = viewItemForm(parts[2]);
+  else if (parts[0] === 'admin') html = viewAdmin();
+  else html = viewHome();
+  app().innerHTML = html;
+  if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+}
+
+/* ---------- أحداث ---------- */
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'p-img-file' && t.files && t.files[0]) {
+    readImageFile(t.files[0], d => {
+      pendingImg = d; pendingImgCleared = false;
+      const prev = document.getElementById('p-img-prev'); if (prev) prev.src = d;
+      toast('الصورة اتظبطت — اضغط حفظ');
+    });
+  } else if (t.id === 'p-cat') {
+    const w = document.getElementById('newcat-wrap'); if (w) w.style.display = t.value === '__new' ? '' : 'none';
+  } else if (t.id === 'import-file' && t.files && t.files[0]) {
+    const fr = new FileReader();
+    fr.onload = async () => {
+      try {
+        const d = JSON.parse(fr.result);
+        if (!Array.isArray(d.products)) throw 0;
+        PRODUCTS = d.products.map(x => ({ ...x, visible: x.visible !== false }));
+        if (Array.isArray(d.cats) && d.cats.length) { CATS = d.cats; await saveCats(); }
+        await saveProducts(); toast('تم استيراد المنيو ✓'); route();
+      } catch (err) { toast('الملف مش صالح'); }
+    };
+    fr.readAsText(t.files[0]);
+  }
+});
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if (act === 'add') { addToCart(id, 1); route(true); }
+  else if (act === 'inc') { const c = getCart(); setQty(id, (c[id] || 0) + 1); route(true); }
+  else if (act === 'dec') { const c = getCart(); setQty(id, (c[id] || 0) - 1); route(true); }
+  else if (act === 'rm') { setQty(id, 0); route(true); }
+  else if (act === 'addp') { addToCart(id, pQty); location.hash = '#/cart'; }
+  else if (act === 'incp') { pQty++; $('#pq').textContent = pQty; }
+  else if (act === 'decp') { if (pQty > 1) { pQty--; $('#pq').textContent = pQty; } }
+  else if (act === 'cat') { state.cat = el.dataset.cat; state.q = ''; route(); }
+  else if (act === 'submit') { submitOrder(); }
+  else if (act === 'afilter') { state.adminFilter = el.dataset.f; route(true); }
+  else if (act === 'atab') { state.adminTab = el.dataset.t; route(); }
+  else if (act === 'ptoggle') {
+    const p = P(id); if (!p) return;
+    p.visible = p.visible === false;
+    saveProducts().then(() => { toast(p.visible === false ? 'الصنف اتخفى من المنيو' : 'الصنف ظهر في المنيو'); route(true); });
+  }
+  else if (act === 'pdel') { deleteItem(id); }
+  else if (act === 'psave') { saveItem(id); }
+  else if (act === 'imgclear') {
+    pendingImg = null; pendingImgCleared = true;
+    const prev = document.getElementById('p-img-prev'); if (prev) prev.src = ph(($('#p-cat') || {}).value || '');
+    toast('الصورة اتشالت — اضغط حفظ');
+  }
+  else if (act === 'pexport') {
+    const blob = new Blob([JSON.stringify({ cats: CATS, products: PRODUCTS }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'alamia-menu.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('تم تنزيل ملف المنيو');
+  }
+  else if (act === 'toggle') {
+    const os = getOrders(); const o = os.find(x => x.id === id);
+    if (o) { o.status = o.status === 'new' ? 'contacted' : 'new'; setOrders(os); toast(o.status === 'contacted' ? 'اتسجل: تم التواصل ✓' : 'رجّع جديد'); }
+    route(true);
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') {
+    state.q = e.target.value;
+    const g = document.getElementById('grids');
+    if (g) g.innerHTML = gridsHtml();
+  }
+});
+window.addEventListener('hashchange', () => route());
+window.addEventListener('online', () => route(true));
+window.addEventListener('offline', () => route(true));
+
+/* ---------- PWA: تثبيت + service worker ---------- */
+let installEvt = null;
+const INSTALL_KEY = 'alamia_install_dismiss';
+function installHiddenRecently() {
+  const t = Number(LS.getItem(INSTALL_KEY) || 0);
+  return t && (Date.now() - t) < 7 * 864e5;
+}
+function showInstallBanner(ios) {
+  const b = document.getElementById('install');
+  if (!b || standalone()) return;
+  if (ios) { b.dataset.ios = '1'; const btn = document.getElementById('install-btn'); if (btn) btn.style.display = 'none'; }
+  b.hidden = false;
+}
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installEvt = e;
+  if (!installHiddenRecently()) showInstallBanner(false);
+});
+window.addEventListener('appinstalled', () => {
+  installEvt = null;
+  const b = document.getElementById('install'); if (b) b.hidden = true;
+  toast('تم تثبيت التطبيق ✓');
+});
+document.addEventListener('click', e => {
+  if (e.target.id === 'install-btn') {
+    const b = document.getElementById('install');
+    if (!installEvt) { if (b) b.hidden = true; return; }
+    installEvt.prompt();
+    installEvt.userChoice.then(() => { installEvt = null; if (b) b.hidden = true; }).catch(() => {});
+  } else if (e.target.id === 'install-x') {
+    LS.setItem(INSTALL_KEY, String(Date.now()));
+    const b = document.getElementById('install'); if (b) b.hidden = true;
+  }
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      if (reg.waiting) toast('في نسخة جديدة — اقفل التطبيق وافتحه للتحديث');
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) toast('في نسخة جديدة — اقفل التطبيق وافتحه للتحديث');
+        });
+      });
+    }).catch(() => {});
+  });
+}
+
+/* ---------- الإقلاع ---------- */
+(async function boot() {
+  await loadData();
+  route();
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  if (isIOS && !standalone() && !installHiddenRecently()) showInstallBanner(true);
+})();
