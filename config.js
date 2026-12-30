@@ -7,6 +7,11 @@
 */
 window.APP_CONFIG = {
   mode: 'local',
+  /* رقم إنستاباي اللي العملاء بيحوّلوا عليه — رقم تجربة، غيّره هنا بس */
+  instapay: {
+    number: '01063863717',
+    demo: true
+  },
   apiBase: '',            // مثال: 'https://api.example.com/alamia'
   timeoutMs: 12000
 };
