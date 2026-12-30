@@ -1,10 +1,8 @@
 /* العالمية للأغذية — service worker */
-const VERSION = 'alamia-v11';
+const VERSION = 'alamia-v12';
 const SHELL = [
   './',
   './index.html',
-  './admin.html',
-  './manifest-admin.webmanifest',
   './app.js',
   './config.js',
   './bg-header.webp',
