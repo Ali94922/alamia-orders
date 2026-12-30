@@ -101,6 +101,10 @@ const PAY = {
 };
 const payKey = o => (o && o.payment && PAY[o.payment]) ? o.payment : 'cod';
 const payName = o => PAY[payKey(o)].name;
+const instaCfg = () => Object.assign({ number: '01063863717', demo: true },
+  (typeof window !== 'undefined' && window.APP_CONFIG && window.APP_CONFIG.instapay) || {});
+const instaNumber = () => String(instaCfg().number || '').trim();
+const instaDemo = () => !!instaCfg().demo;
 
 /* ---------- إشعار العميل (محلي، بدون سيرفر) ---------- */
 const NOTIFY_KEY = 'alamia_notify_dismiss';
@@ -510,6 +514,27 @@ function viewProduct(id) {
 }
 
 /* ---------- السلة ---------- */
+let instaDone = false;
+function renderPayPanel() {
+  const box = document.getElementById('paypanel');
+  if (!box) return;
+  const sel = document.querySelector('input[name=pay]:checked');
+  const k = sel ? sel.value : 'cod';
+  if (k !== 'instapay') { box.innerHTML = ''; return; }
+  const total = money(cartTotal());
+  box.innerHTML = `<div class="instabox">
+    <div class="insta-h">تحويل إنستاباي</div>
+    <div class="insta-row"><span>الرقم</span><b dir="ltr" class="insta-num">${esc(instaNumber())}</b>${instaDemo() ? '<i class="insta-demo">رقم تجربة</i>' : ''}</div>
+    <div class="insta-row"><span>المبلغ المطلوب</span><b>${total} ج.م</b></div>
+    <div class="insta-btns">
+      <button class="mini" data-act="copyinsta">انسخ الرقم</button>
+      <button class="mini" data-act="openinsta">افتح إنستاباي</button>
+    </div>
+    <button class="btn wide insta-done ${instaDone ? 'ok' : ''}" data-act="instadone">${instaDone ? '✓ تم التحويل — كمّل الأوردر' : 'تم التحويل'}</button>
+    <div class="insta-note">حوّل المبلغ على الرقم ده من تطبيق إنستاباي، وبعدين اضغط «تم التحويل» وكمّل الأوردر. فريق البيع بيتأكد التحويل قبل التسليم.</div>
+  </div>`;
+}
+
 function viewCart() {
   const c = getCart();
   const ids = Object.keys(c).filter(id => P(id));
@@ -563,6 +588,7 @@ function viewCart() {
       </label>
     </div>
     <div class="paynote" id="paynote" hidden></div>
+    <div id="paypanel"></div>
   </div>
 
   <div class="block">
@@ -599,12 +625,14 @@ function submitOrder() {
   const now = new Date();
   const day = orders.filter(o => new Date(o.createdAt).toDateString() === now.toDateString()).length + 1;
   const code = `ORD-${String(now.getDate()).padStart(2, '0')}${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(3, '0')}`;
+  const awaiting = (payment === 'instapay' && instaDone);
   const order = {
-    id: 'o' + Date.now(), code, createdAt: now.toISOString(), status: 'new',
+    id: 'o' + Date.now(), code, createdAt: now.toISOString(),
+    status: awaiting ? 'awaiting_payment' : 'new',
     customer: { name, phone, address: addr, notes }, payment, items,
     total: items.reduce((s, i) => s + i.price * i.qty, 0)
   };
-  orders.unshift(order); setOrders(orders); setCart({});
+  orders.unshift(order); setOrders(orders); setCart({}); instaDone = false;
   storageGuard(Store.createOrder(order), 'الأوردر');
   location.hash = '#/done/' + order.id;
   const nbody = notifyBody(order);
@@ -830,10 +858,12 @@ async function deleteItem(id) {
 const PAY_HINT = { cod: 'كاش عند الاستلام', instapay: 'تحويل إنستاباي', card: 'بطاقة بنكية' };
 function orderStatus(o) {
   if (o.status === 'paid') return 'paid';
+  if (o.status === 'awaiting_payment') return 'awaiting';
   if (o.status === 'confirmed' || o.status === 'contacted') return 'confirmed';
   return 'new';
 }
-const STATUS_LABEL = { new: 'جديد', confirmed: 'تم التأكيد', paid: 'الدفع اتحصّل' };
+const STATUS_LABEL = { new: 'جديد', awaiting: 'بانتظار تأكيد الدفع', confirmed: 'تم التأكيد', paid: 'الدفع اتحصّل' };
+const paidLabel = o => payKey(o) === 'instapay' ? 'مدفوع — إنستاباي' : 'مدفوع';
 
 function waPhone(raw) {
   let d = String(raw || '').replace(/[^0-9]/g, '');
@@ -845,7 +875,10 @@ function waPhone(raw) {
 }
 function waMessage(o) {
   const total = Number(o.total).toLocaleString('en-US');
-  return `العالمية للأغذية: تم استلام أوردرك رقم ${o.code} بإجمالي ${total} ج.م — طريقة الدفع: ${PAY_SHORT[payKey(o)] || PAY_SHORT.cod} — هنكلمك لتأكيد التفاصيل. شكراً لاستخدام منتجنا.`;
+  const insta = payKey(o) === 'instapay'
+    ? ` — تحويل إنستاباي على ${instaNumber()} بمبلغ ${total} ج.م`
+    : '';
+  return `العالمية للأغذية: تم استلام أوردرك رقم ${o.code} بإجمالي ${total} ج.م — طريقة الدفع: ${PAY_SHORT[payKey(o)] || PAY_SHORT.cod}${insta} — هنكلمك لتأكيد التفاصيل. شكراً لاستخدام منتجنا.`;
 }
 
 function adminOrders() {
@@ -853,15 +886,18 @@ function adminOrders() {
   const f = state.adminFilter;
   const list = f === 'all' ? all : all.filter(o => orderStatus(o) === f);
   const nNew = all.filter(o => orderStatus(o) === 'new').length;
+  const nAwait = all.filter(o => orderStatus(o) === 'awaiting').length;
   const nConf = all.filter(o => orderStatus(o) === 'confirmed').length;
   const nPaid = all.filter(o => orderStatus(o) === 'paid').length;
+  const waiting = all.filter(o => orderStatus(o) === 'awaiting');
 
   const cards = list.length ? list.map(o => {
     const st = orderStatus(o);
     const items = o.items.map(i => `<div class="row"><span class="k">${i.qty}×</span><span class="v">${esc(i.name)} <span style="color:#8A968A">(${esc(i.unit)})</span></span><span style="font-weight:800;color:#17532E">${money(i.price * i.qty)}</span></div>`).join('');
     const phone = waPhone(o.customer.phone);
     const waHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waMessage(o))}` : '';
-    const paidTxt = st === 'paid' ? 'تم التحصيل' : 'لم يُحصّل';
+    const paidTxt = st === 'paid' ? (payKey(o) === 'instapay' ? 'مدفوع — إنستاباي' : 'تم التحصيل')
+      : st === 'awaiting' ? 'بانتظار تأكيد التحويل' : 'لم يُحصّل';
     return `<div class="order">
       <div class="order-h">
         <div><div class="no">${o.code}</div><div class="time">${ago(o.createdAt)} — ${fmtTime(o.createdAt)}</div></div>
@@ -878,6 +914,7 @@ function adminOrders() {
       </div>
       <div class="order-f" style="flex-wrap:wrap;gap:7px">
         ${st === 'new' ? `<button class="sbtn" data-act="ostatus" data-id="${o.id}" data-s="confirmed">تأكيد الأوردر</button>` : ''}
+        ${st === 'awaiting' ? `<button class="sbtn paynow" data-act="ostatus" data-id="${o.id}" data-s="paid">تأكيد الدفع</button>` : ''}
         ${st === 'confirmed' ? `<button class="sbtn" data-act="ostatus" data-id="${o.id}" data-s="paid">تأكيد استلام الدفع</button>` : ''}
         ${st === 'paid' ? `<span class="sbtn done-chip">✓ ${STATUS_LABEL.paid}</span>` : ''}
         ${phone
@@ -891,15 +928,21 @@ function adminOrders() {
 
   const tab = (k, label, n) => `<button class="tab ${f === k ? 'on' : ''}" data-act="afilter" data-f="${k}">${label} (${n})</button>`;
 
+  const alertBox = nAwait ? `<div class="payalert">
+      <div class="payalert-h">${ICON.info}<b>${nAwait} أوردر إنستاباي مستني تأكيد الدفع</b></div>
+      ${waiting.map(o => `<div class="payalert-row"><span class="pa-code">${esc(o.code)}</span><span class="pa-amt">${money(o.total)} ج.م</span><span class="pa-who">${esc(o.customer.name)}</span><button class="mini paynow" data-act="ostatus" data-id="${o.id}" data-s="paid">تأكيد الدفع</button></div>`).join('')}
+    </div>` : '';
+
   return `${adminHead(all.length + ' أوردر')}
     ${adminTabs()}
+    ${alertBox}
     <div class="stats">
       <div class="stat"><b>${all.length}</b><span>إجمالي الأوردرات</span></div>
       <div class="stat"><b style="color:#A6611C">${nNew}</b><span>جديد</span></div>
-      <div class="stat"><b>${nConf}</b><span>تم التأكيد</span></div>
+      <div class="stat"><b style="color:#8A5A16">${nAwait}</b><span>بانتظار الدفع</span></div>
       <div class="stat"><b>${nPaid}</b><span>الدفع اتحصّل</span></div>
     </div>
-    <div class="tabs">${tab('all', 'الكل', all.length)}${tab('new', 'جديد', nNew)}${tab('confirmed', 'تم التأكيد', nConf)}${tab('paid', 'الدفع اتحصّل', nPaid)}</div>
+    <div class="tabs">${tab('all', 'الكل', all.length)}${tab('new', 'جديد', nNew)}${tab('awaiting', 'بانتظار الدفع', nAwait)}${tab('confirmed', 'تم التأكيد', nConf)}${tab('paid', 'الدفع اتحصّل', nPaid)}</div>
     ${cards}
     <div class="admin-note">الأوردرات محفوظة على المتصفح ده (نسخة عرض محلية).<br>في النسخة النهائية بتوصل على لوحة الإدارة + إشعار واتساب.</div>
     ${foot()}`;
@@ -932,6 +975,7 @@ document.addEventListener('change', e => {
     const k = PAY[t.value] ? t.value : 'cod';
     if (note) { note.textContent = PAY[k].note || ''; note.hidden = !PAY[k].note; }
     if (sum) sum.textContent = PAY[k].name;
+    renderPayPanel();
     return;
   }
   if (t.id === 'p-img-file' && t.files && t.files[0]) {
@@ -978,13 +1022,30 @@ document.addEventListener('click', e => {
     else { const e = document.getElementById('l-err'); if (e) e.style.display = ''; toast('بيانات الدخول غلط'); }
   }
   else if (act === 'logout') { logout(); toast('خرجت من لوحة التحكم'); location.hash = '#/admin'; route(); }
+  else if (act === 'copyinsta') {
+    const num = instaNumber();
+    const done = () => toast('تم نسخ رقم إنستاباي ✓');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).then(done).catch(() => toast(num));
+    else toast(num);
+  }
+  else if (act === 'openinsta') {
+    toast('بنفتح إنستاباي… لو ما فتحش، افتحه من موبايلك والصق الرقم');
+    try { location.href = 'instapay://'; } catch (e) {}
+  }
+  else if (act === 'instadone') {
+    instaDone = true;
+    renderPayPanel();
+    toast('اتسجل إنك حوّلت — كمّل الأوردر');
+  }
   else if (act === 'ostatus') {
     const os = getOrders(); const o = os.find(x => x.id === id);
     if (o) {
       o.status = el.dataset.s === 'paid' ? 'paid' : 'confirmed';
       setOrders(os);
       storageGuard(Store.updateOrder(o), 'حالة الأوردر');
-      toast(o.status === 'paid' ? 'اتسجل: الدفع اتحصّل ✓' : 'اتسجل: تم تأكيد الأوردر ✓');
+      toast(o.status === 'paid'
+        ? (payKey(o) === 'instapay' ? 'اتسجل: مدفوع — إنستاباي ✓' : 'اتسجل: الدفع اتحصّل ✓')
+        : 'اتسجل: تم تأكيد الأوردر ✓');
     }
     route(true);
   }
