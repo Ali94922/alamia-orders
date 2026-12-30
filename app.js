@@ -92,8 +92,12 @@ const catName = id => (CATS.find(c => c.id === id) || {}).name || 'بدون قس
 const MENU = () => PRODUCTS.filter(p => p.visible !== false);
 const imgFor = p => p.img || ph(p.cat);
 const PAY = {
-  cod:      { name: 'الدفع عند الاستلام', hint: 'بتدفع لما الأوردر يوصلك' },
-  instapay: { name: 'إنستاباي / تحويل',  hint: 'فريق البيع هيتواصل معاك لتأكيد التحويل' }
+  cod:      { name: 'الدفع عند الاستلام', hint: 'بتدفع لما الأوردر يوصلك',
+              note: '' },
+  instapay: { name: 'إنستاباي / تحويل',  hint: 'فريق البيع هيتواصل معاك لتأكيد التحويل',
+              note: 'مفيش بوابة دفع أونلاين في النسخة التجريبية — التحويل بيتأكد مع فريق البيع قبل التسليم.' },
+  card:     { name: 'بطاقة بنكية (فيزا / ماستركارد)', hint: 'الدفع على بوابة دفع آمنة',
+              note: 'الدفع بالبطاقة بيتم على بوابة دفع آمنة، وإحنا ما بنخزّنش أرقام كروت ولا CVV. في النسخة التجريبية بيتسجل الاختيار بس، وصفحة الدفع بتتفتح في النسخة النهائية.' }
 };
 const payKey = o => (o && o.payment && PAY[o.payment]) ? o.payment : 'cod';
 const payName = o => PAY[payKey(o)].name;
@@ -482,8 +486,12 @@ function viewCart() {
         <input type="radio" name="pay" value="instapay">
         <span class="paybox"><b>${PAY.instapay.name}</b><i>${PAY.instapay.hint}</i></span>
       </label>
+      <label class="payopt">
+        <input type="radio" name="pay" value="card">
+        <span class="paybox"><b>${PAY.card.name}</b><i>${PAY.card.hint}</i></span>
+      </label>
     </div>
-    <div class="paynote" id="paynote" hidden>مفيش بوابة دفع أونلاين في النسخة التجريبية — التحويل بيتأكد مع فريق البيع قبل التسليم.</div>
+    <div class="paynote" id="paynote" hidden></div>
   </div>
 
   <div class="block">
@@ -554,7 +562,7 @@ function viewDone(id) {
       <div class="items-mini" style="padding-top:8px">
         <div><span>العنوان</span><span style="text-align:left">${esc(o.customer.address)}</span></div>
         ${o.customer.notes ? `<div><span>ملاحظات</span><span style="text-align:left">${esc(o.customer.notes)}</span></div>` : ''}
-        <div><span>طريقة الدفع</span><span style="text-align:left">${payName(o)}${payKey(o) === 'instapay' ? ' — في انتظار تأكيد التحويل' : ''}</span></div>
+        <div><span>طريقة الدفع</span><span style="text-align:left">${payName(o)}${payKey(o) === 'instapay' ? ' — في انتظار تأكيد التحويل' : payKey(o) === 'card' ? ' — الدفع على بوابة آمنة (النسخة النهائية)' : ''}</span></div>
         <div><span>الحالة</span><span style="text-align:left">جديد — في انتظار التواصل</span></div>
       </div>
       <div style="height:10px"></div>
@@ -733,7 +741,7 @@ function adminOrders() {
         <div class="row"><span class="k">العميل</span><span class="v">${esc(o.customer.name)}</span></div>
         <div class="row"><span class="k">تليفون</span><span class="v" dir="ltr" style="text-align:right">${esc(o.customer.phone)}</span></div>
         <div class="row"><span class="k">العنوان</span><span class="v">${esc(o.customer.address)}</span></div>
-        <div class="row"><span class="k">الدفع</span><span class="v"><b class="${payKey(o) === 'instapay' ? 'paytag-inst' : ''}">${payName(o)}</b>${payKey(o) === 'instapay' ? ' <span style="color:#8A968A">— تأكيد التحويل</span>' : ''}</span></div>
+        <div class="row"><span class="k">الدفع</span><span class="v"><b class="${payKey(o) === 'instapay' ? 'paytag-inst' : ''}">${payName(o)}</b>${payKey(o) === 'instapay' ? ' <span style="color:#8A968A">— تأكيد التحويل</span>' : payKey(o) === 'card' ? ' <span style="color:#8A968A">— بوابة دفع</span>' : ''}</span></div>
         ${o.customer.notes ? `<div class="row"><span class="k">ملاحظات</span><span class="v">${esc(o.customer.notes)}</span></div>` : ''}
         <div style="border-top:1px dashed #E9E2D2;margin:5px 0 3px"></div>
         ${items}
@@ -785,7 +793,7 @@ document.addEventListener('change', e => {
     const note = document.getElementById('paynote');
     const sum = document.getElementById('pay-sum');
     const k = PAY[t.value] ? t.value : 'cod';
-    if (note) note.hidden = k !== 'instapay';
+    if (note) { note.textContent = PAY[k].note || ''; note.hidden = !PAY[k].note; }
     if (sum) sum.textContent = PAY[k].name;
     return;
   }
