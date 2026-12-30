@@ -97,6 +97,76 @@ const PAY = {
 };
 const payKey = o => (o && o.payment && PAY[o.payment]) ? o.payment : 'cod';
 const payName = o => PAY[payKey(o)].name;
+
+/* ---------- إشعار العميل (محلي، بدون سيرفر) ---------- */
+const NOTIFY_KEY = 'alamia_notify_dismiss';
+const notifySupported = () => ('Notification' in window) && ('serviceWorker' in navigator);
+const notifyPerm = () => notifySupported() ? Notification.permission : 'unsupported';
+const notifyDismissed = () => { const t = Number(LS.getItem(NOTIFY_KEY) || 0); return t && (Date.now() - t) < 14 * 864e5; };
+function hideInstallForNotify() {
+  const b = document.getElementById('install');
+  if (b && !b.hidden) { b.dataset.was = '1'; b.hidden = true; }
+}
+function restoreInstallAfterNotify() {
+  const b = document.getElementById('install');
+  if (!b || standalone() || installHiddenRecently()) return;
+  if (b.dataset.was === '1' || installEvt) { b.dataset.was = ''; b.hidden = false; }
+}
+function showNotifyBanner() {
+  const b = document.getElementById('notify');
+  if (!b || standalone() === undefined) return;
+  hideInstallForNotify();
+  b.hidden = false;
+}
+function maybeAskNotify() {
+  if (notifyPerm() !== 'default') return;
+  if (notifyDismissed()) return;
+  const b = document.getElementById('notify');
+  if (b && !b.hidden) return;
+  showNotifyBanner();
+}
+async function askNotifyPermission() {
+  const b = document.getElementById('notify');
+  try {
+    const res = await Notification.requestPermission();
+    if (b) b.hidden = true;
+    if (res === 'granted') toast('الإشعارات اتفعلت ✓ هنبلغك أول ما أوردرك يتسجل');
+    else { LS.setItem(NOTIFY_KEY, String(Date.now())); toast('مفيش مشكلة — هنعرضلك تأكيد الأوردر في الصفحة'); }
+  } catch (e) {
+    if (b) b.hidden = true;
+    LS.setItem(NOTIFY_KEY, String(Date.now()));
+  }
+  restoreInstallAfterNotify();
+}
+async function notifyOrder(o) {
+  const title = 'تم استلام طلبك — العالمية للأغذية';
+  const body = `أوردر ${o.code} — هنكلمك على ${o.customer.phone} للتأكيد`;
+  if (notifyPerm() !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg || !reg.showNotification) return false;
+    await reg.showNotification(title, {
+      body, icon: './icon-192.png', badge: './icon-192.png',
+      tag: 'alamia-order-' + o.code, renotify: true,
+      dir: 'rtl', lang: 'ar', vibrate: [90, 50, 90],
+      data: { url: './#/done/' + o.id }
+    });
+    return true;
+  } catch (e) { return false; }
+}
+function fillNotifyState(ok) {
+  const el = document.getElementById('notify-state');
+  if (!el) return;
+  if (ok) {
+    el.innerHTML = `<div class="notifyok">${ICON.tick.replace('width="38" height="38"','width="16" height="16"')}<span>بعتنالك إشعار على الموبايل برقم الأوردر.</span></div>`;
+  } else {
+    const why = notifyPerm() === 'granted' ? 'المتصفح مش سامح بالإشعارات دلوقتي'
+      : notifyPerm() === 'denied' ? 'الإشعارات مقفولة على المتصفح ده'
+      : notifyPerm() === 'unsupported' ? 'المتصفح ده مش بيدعم الإشعارات'
+      : 'الإشعارات مش مفعّلة';
+    el.innerHTML = `<div class="notifywarn">${ICON.info}<span>${why} — بس أوردرك اتسجل عادي، ورقمه ${esc(el.dataset.code || '')} وهنكلمك للتأكيد.</span></div>`;
+  }
+}
 const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
 /* ---------- تخزين محلي: IndexedDB مع بديل localStorage ---------- */
@@ -241,6 +311,7 @@ function toast(msg) {
 function addToCart(id, qty = 1) {
   const c = getCart(); c[id] = (c[id] || 0) + qty; setCart(c);
   toast(`تمت إضافة ${P(id).name} للسلة`);
+  setTimeout(maybeAskNotify, 900);
 }
 function setQty(id, qty) {
   const c = getCart();
@@ -462,6 +533,7 @@ function submitOrder() {
   };
   orders.unshift(order); setOrders(orders); setCart({});
   location.hash = '#/done/' + order.id;
+  notifyOrder(order).then(ok => setTimeout(() => fillNotifyState(ok), 250));
 }
 
 /* ---------- تأكيد الأوردر ---------- */
@@ -493,6 +565,7 @@ function viewDone(id) {
       </div>
       <div style="height:10px"></div>
     </div>
+    <div id="notify-state" data-code="${esc(o.code)}"></div>
     <div class="pad" style="padding:0 16px"><a class="btn wide" href="#/" style="display:flex">كمّل تسوق</a></div>
     ${foot()}`;
 }
@@ -807,6 +880,8 @@ function installHiddenRecently() {
 function showInstallBanner(ios) {
   const b = document.getElementById('install');
   if (!b || standalone()) return;
+  const nb = document.getElementById('notify');
+  if (nb && !nb.hidden) return;   // متزاحمش مع بانر الإشعارات
   if (ios) { b.dataset.ios = '1'; const btn = document.getElementById('install-btn'); if (btn) btn.style.display = 'none'; }
   b.hidden = false;
 }
@@ -821,6 +896,13 @@ window.addEventListener('appinstalled', () => {
   toast('تم تثبيت التطبيق ✓');
 });
 document.addEventListener('click', e => {
+  if (e.target.id === 'notify-btn') { askNotifyPermission(); return; }
+  if (e.target.id === 'notify-x') {
+    LS.setItem(NOTIFY_KEY, String(Date.now()));
+    const b = document.getElementById('notify'); if (b) b.hidden = true;
+    restoreInstallAfterNotify();
+    return;
+  }
   if (e.target.id === 'install-btn') {
     const b = document.getElementById('install');
     if (!installEvt) { if (b) b.hidden = true; return; }
