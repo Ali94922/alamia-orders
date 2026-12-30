@@ -143,10 +143,16 @@ async function askNotifyPermission() {
   restoreInstallAfterNotify();
 }
 const NOTIFY_TITLE = 'تم استلام طلبك';
-const NOTIFY_BODY  = 'شكراً على استخدام منتجنا — هنكلمك لتأكيد الطلب';
-async function notifyOrder(o) {
+const PAY_SHORT = { cod: 'الدفع عند الاستلام', instapay: 'إنستاباي / تحويل', card: 'بطاقة بنكية' };
+function notifyBody(o) {
+  const k = o && o.payment && PAY_SHORT[o.payment] ? o.payment : null;
+  return k
+    ? `شكراً على استخدام منتجنا — طريقة الدفع: ${PAY_SHORT[k]} — هنكلمك لتأكيد الطلب`
+    : 'شكراً على استخدام منتجنا — هنكلمك لتأكيد الطلب';
+}
+async function notifyOrder(o, bodyText) {
   const title = NOTIFY_TITLE;
-  const body = NOTIFY_BODY;
+  const body = bodyText || notifyBody(o);
   if (notifyPerm() !== 'granted') return false;
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -160,10 +166,10 @@ async function notifyOrder(o) {
     return true;
   } catch (e) { return false; }
 }
-function fillNotifyState(ok) {
+function fillNotifyState(ok, bodyText) {
   const el = document.getElementById('notify-state');
   if (!el || ok) return;   // لو الإشعار ظهر مش محتاجين تنبيه إضافي
-  el.innerHTML = `<div class="notifyok">${ICON.tick.replace('width="38" height="38"','width="16" height="16"')}<span><b>${NOTIFY_TITLE}</b><br>${NOTIFY_BODY}</span></div>`;
+  el.innerHTML = `<div class="notifyok">${ICON.tick.replace('width="38" height="38"','width="16" height="16"')}<span><b>${NOTIFY_TITLE}</b><br>${esc(bodyText || '')}</span></div>`;
 }
 const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
@@ -535,7 +541,8 @@ function submitOrder() {
   };
   orders.unshift(order); setOrders(orders); setCart({});
   location.hash = '#/done/' + order.id;
-  notifyOrder(order).then(ok => setTimeout(() => fillNotifyState(ok), 250));
+  const nbody = notifyBody(order);
+  notifyOrder(order, nbody).then(ok => setTimeout(() => fillNotifyState(ok, nbody), 250));
 }
 
 /* ---------- تأكيد الأوردر ---------- */
