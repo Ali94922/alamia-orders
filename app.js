@@ -664,7 +664,7 @@ function viewDone(id) {
         <div><span>العنوان</span><span style="text-align:left">${esc(o.customer.address)}</span></div>
         ${o.customer.notes ? `<div><span>ملاحظات</span><span style="text-align:left">${esc(o.customer.notes)}</span></div>` : ''}
         <div><span>طريقة الدفع</span><span style="text-align:left">${payName(o)}${payKey(o) === 'instapay' ? ' — في انتظار تأكيد التحويل' : payKey(o) === 'card' ? ' — الدفع على بوابة آمنة (النسخة النهائية)' : ''}</span></div>
-        <div><span>الحالة</span><span style="text-align:left">جديد — في انتظار التواصل</span></div>
+        <div><span>الحالة</span><span style="text-align:left">${statusText(o)}</span></div>
       </div>
       <div style="height:10px"></div>
     </div>
@@ -864,6 +864,7 @@ function orderStatus(o) {
 }
 const STATUS_LABEL = { new: 'جديد', awaiting: 'بانتظار تأكيد الدفع', confirmed: 'تم التأكيد', paid: 'الدفع اتحصّل' };
 const paidLabel = o => payKey(o) === 'instapay' ? 'مدفوع — إنستاباي' : 'مدفوع';
+const statusText = o => { const st = orderStatus(o); return STATUS_LABEL[st] + (st === 'new' ? ' — في انتظار التواصل' : st === 'awaiting' ? ' — في انتظار تأكيد التحويل' : ''); };
 
 function waPhone(raw) {
   let d = String(raw || '').replace(/[^0-9]/g, '');
