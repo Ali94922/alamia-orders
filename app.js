@@ -1082,6 +1082,9 @@ if ('serviceWorker' in navigator) {
 
 /* ---------- الإقلاع ---------- */
 (async function boot() {
+  if (window.ALAMIA_ADMIN_APP && (!location.hash || location.hash === '#' || location.hash === '#/')) {
+    try { location.replace('#/admin'); } catch (e) { location.hash = '#/admin'; }
+  }
   await loadData();
   route();
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
