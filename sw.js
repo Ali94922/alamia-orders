@@ -1,5 +1,5 @@
 /* العالمية للأغذية — service worker */
-const VERSION = 'alamia-v5';
+const VERSION = 'alamia-v6';
 const SHELL = [
   './',
   './index.html',
