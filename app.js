@@ -138,9 +138,11 @@ async function askNotifyPermission() {
   }
   restoreInstallAfterNotify();
 }
+const NOTIFY_TITLE = 'تم استلام طلبك';
+const NOTIFY_BODY  = 'شكراً على استخدام منتجنا — هنكلمك لتأكيد الطلب';
 async function notifyOrder(o) {
-  const title = 'تم استلام طلبك — العالمية للأغذية';
-  const body = `أوردر ${o.code} — هنكلمك على ${o.customer.phone} للتأكيد`;
+  const title = NOTIFY_TITLE;
+  const body = NOTIFY_BODY;
   if (notifyPerm() !== 'granted') return false;
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -156,16 +158,8 @@ async function notifyOrder(o) {
 }
 function fillNotifyState(ok) {
   const el = document.getElementById('notify-state');
-  if (!el) return;
-  if (ok) {
-    el.innerHTML = `<div class="notifyok">${ICON.tick.replace('width="38" height="38"','width="16" height="16"')}<span>بعتنالك إشعار على الموبايل برقم الأوردر.</span></div>`;
-  } else {
-    const why = notifyPerm() === 'granted' ? 'المتصفح مش سامح بالإشعارات دلوقتي'
-      : notifyPerm() === 'denied' ? 'الإشعارات مقفولة على المتصفح ده'
-      : notifyPerm() === 'unsupported' ? 'المتصفح ده مش بيدعم الإشعارات'
-      : 'الإشعارات مش مفعّلة';
-    el.innerHTML = `<div class="notifywarn">${ICON.info}<span>${why} — بس أوردرك اتسجل عادي، ورقمه ${esc(el.dataset.code || '')} وهنكلمك للتأكيد.</span></div>`;
-  }
+  if (!el || ok) return;   // لو الإشعار ظهر مش محتاجين تنبيه إضافي
+  el.innerHTML = `<div class="notifyok">${ICON.tick.replace('width="38" height="38"','width="16" height="16"')}<span><b>${NOTIFY_TITLE}</b><br>${NOTIFY_BODY}</span></div>`;
 }
 const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
