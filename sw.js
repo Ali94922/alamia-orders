@@ -1,9 +1,15 @@
 /* العالمية للأغذية — service worker */
-const VERSION = 'alamia-v6';
+const VERSION = 'alamia-v9';
 const SHELL = [
   './',
   './index.html',
   './app.js',
+  './config.js',
+  './bg-header.webp',
+  './bg-legumes.webp',
+  './bg-grains.webp',
+  './bg-herbs.webp',
+  './bg-meals.webp',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
