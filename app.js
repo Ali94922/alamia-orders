@@ -213,31 +213,96 @@ async function kvSet(k, v) {
   }
 }
 
+/* ================= طبقة البيانات (local / remote) =================
+   كل قراءة وكتابة للأوردرات والمنتجات والأقسام بتعدي من هنا.
+   الواجهة ما تعرفش إذا كان التخزين محلي ولا على سيرفر.
+   الوضع بيتحدد من config.js (window.APP_CONFIG.mode). */
+const CFG = Object.assign({ mode: 'local', apiBase: '', timeoutMs: 12000 }, (typeof window !== 'undefined' && window.APP_CONFIG) || {});
+
+function apiUrl(path) {
+  const base = String(CFG.apiBase || '').replace(/\/+$/, '');
+  return base + path;
+}
+async function api(path, opts = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), CFG.timeoutMs);
+  try {
+    const res = await fetch(apiUrl(path), Object.assign({
+      signal: ctrl.signal,
+      headers: Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {})
+    }, opts, { body: opts.body ? JSON.stringify(opts.body) : undefined }));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : null;
+  } finally { clearTimeout(t); }
+}
+
+const Store = {
+  mode: CFG.mode === 'remote' ? 'remote' : 'local',
+
+  /* ---------- محلي ---------- */
+  local: {
+    async products() { const v = await kvGet('products'); return Array.isArray(v) ? v : null; },
+    async saveProducts(list) { return kvSet('products', list); },
+    async cats() { const v = await kvGet('cats'); return Array.isArray(v) ? v : null; },
+    async saveCats(list) { return kvSet('cats', list); },
+    async orders() { try { return JSON.parse(LS.getItem(ORD_KEY)) || []; } catch (e) { return []; } },
+    async createOrder(o) { const os = await this.orders(); os.unshift(o); LS.setItem(ORD_KEY, JSON.stringify(os)); return o; },
+    async updateOrder(o) { const os = await this.orders(); const i = os.findIndex(x => String(x.id) === String(o.id)); if (i >= 0) os[i] = o; else os.unshift(o); LS.setItem(ORD_KEY, JSON.stringify(os)); return o; }
+  },
+
+  /* ---------- سيرفر ---------- */
+  remote: {
+    async products() { return await api('/products', { method: 'GET' }); },
+    async saveProducts(list) { return await api('/products', { method: 'POST', body: { products: list } }); },
+    async cats() { try { return await api('/categories', { method: 'GET' }); } catch (e) { return null; } },
+    async saveCats(list) { try { return await api('/categories', { method: 'POST', body: { categories: list } }); } catch (e) { return null; } },
+    async orders() { return (await api('/orders', { method: 'GET' })) || []; },
+    async createOrder(o) { return await api('/orders', { method: 'POST', body: o }); },
+    async updateOrder(o) { return await api('/orders/' + encodeURIComponent(o.id), { method: 'PATCH', body: { status: o.status, payment: o.payment } }); }
+  },
+
+  get impl() { return this.mode === 'remote' ? this.remote : this.local; },
+  async products() { return await this.impl.products(); },
+  async saveProducts(l) { return await this.impl.saveProducts(l); },
+  async cats() { return await this.impl.cats(); },
+  async saveCats(l) { return await this.impl.saveCats(l); },
+  async orders() { return await this.impl.orders(); },
+  async createOrder(o) { return await this.impl.createOrder(o); },
+  async updateOrder(o) { return await this.impl.updateOrder(o); }
+};
+async function storageGuard(promise, what) {
+  try { return await promise; } catch (e) { toast('مش قدرنا نحفظ ' + what + ' — جرّب تاني'); return null; }
+}
+
 /* ---------- بيانات المنيو ---------- */
 let CATS = SEED_CATS.slice();
 let PRODUCTS = [];
 let dataReady = false;
 
 async function loadData() {
-  const c = await kvGet('cats');
-  const p = await kvGet('products');
+  let c = null, p = null;
+  try { c = await Store.cats(); } catch (e) {}
+  try { p = await Store.products(); } catch (e) {}
   if (Array.isArray(c) && c.length) CATS = c;
   if (Array.isArray(p) && p.length) {
     PRODUCTS = p.map(x => ({ ...x, visible: x.visible !== false }));
   } else {
     PRODUCTS = SEED_PRODUCTS.map(x => ({ ...x, visible: true }));
-    await kvSet('products', PRODUCTS);
+    await storageGuard(Store.saveProducts(PRODUCTS), 'المنيو');
   }
+  try { const os = await Store.orders(); ORDERS = Array.isArray(os) ? os : []; } catch (e) { ORDERS = []; }
   dataReady = true;
 }
-const saveProducts = () => kvSet('products', PRODUCTS);
-const saveCats = () => kvSet('cats', CATS);
+const saveProducts = () => storageGuard(Store.saveProducts(PRODUCTS), 'المنيو');
+const saveCats = () => storageGuard(Store.saveCats(CATS), 'الأقسام');
 
 /* ---------- السلة والأوردرات ---------- */
 function getCart() { try { return JSON.parse(LS.getItem(CART_KEY)) || {}; } catch (e) { return {}; } }
 function setCart(c) { LS.setItem(CART_KEY, JSON.stringify(c)); }
-function getOrders() { try { return JSON.parse(LS.getItem(ORD_KEY)) || []; } catch (e) { return []; } }
-function setOrders(o) { LS.setItem(ORD_KEY, JSON.stringify(o)); }
+let ORDERS = [];
+function getOrders() { return ORDERS; }
+function setOrders(o) { ORDERS = Array.isArray(o) ? o : []; }
 function cartCount() { const c = getCart(); return Object.values(c).reduce((a, b) => a + b, 0); }
 function cartTotal() { const c = getCart(); return Object.keys(c).reduce((s, id) => s + (P(id) ? P(id).price * c[id] : 0), 0); }
 
@@ -370,9 +435,9 @@ function foot() {
 /* ---------- المنيو ---------- */
 function productCard(p) {
   const q = getCart()[p.id] || 0;
-  return `<div class="card">
+  return `<div class="card cat-${esc(p.cat)}">
     <a class="thumb" href="#/p/${p.id}">
-      <img src="${imgFor(p)}" alt="${esc(p.name)}" loading="lazy">
+      <img class="${p.img ? '' : 'ph'}" src="${imgFor(p)}" alt="${esc(p.name)}" loading="lazy">
       <span class="unit-tag">${esc(p.unit)}</span>
     </a>
     <div class="card-body">
@@ -404,7 +469,7 @@ function gridsHtml() {
   const cats = state.cat === 'all' ? CATS : CATS.filter(c => c.id === state.cat);
   const html = cats.map(c => {
     if (!MENU().some(p => p.cat === c.id)) return '';
-    return `<div class="section-head"><h2>${esc(c.name)}</h2><span>${esc(c.sub || '')}</span></div>${gridFor(c.id)}`;
+    return `<div class="section-head" data-cat="${esc(c.id)}"><h2>${esc(c.name)}</h2><span>${esc(c.sub || '')}</span></div>${gridFor(c.id)}`;
   }).join('');
   return html || gridFor('all');
 }
@@ -429,7 +494,7 @@ function viewProduct(id) {
   if (!p) return `${topBar()}<div class="empty"><h3>الصنف مش موجود</h3><p>ارجع للمنيو واختار تاني</p><a class="btn" href="#/">المنيو</a></div>`;
   const q = getCart()[p.id] || 0;
   return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>${esc(p.name)}</h1></div>
-    <div class="pd-hero"><img src="${imgFor(p)}" alt="${esc(p.name)}"></div>
+    <div class="pd-hero cat-${esc(p.cat)}"><img class="${p.img ? '' : 'ph'}" src="${imgFor(p)}" alt="${esc(p.name)}"></div>
     <div class="pd-body">
       <div class="pd-meta"><span class="pill">${esc(catName(p.cat))}</span><span class="pill gold">متاح للتوريد</span></div>
       <div class="pd-price">${money(p.price)} <small>ج.م / ${esc(p.unit)}</small></div>
@@ -540,6 +605,7 @@ function submitOrder() {
     total: items.reduce((s, i) => s + i.price * i.qty, 0)
   };
   orders.unshift(order); setOrders(orders); setCart({});
+  storageGuard(Store.createOrder(order), 'الأوردر');
   location.hash = '#/done/' + order.id;
   const nbody = notifyBody(order);
   notifyOrder(order, nbody).then(ok => setTimeout(() => fillNotifyState(ok, nbody), 250));
@@ -579,9 +645,37 @@ function viewDone(id) {
     ${foot()}`;
 }
 
+/* ================= دخول فريق الشركة ================= */
+const SESS_KEY = 'alamia_admin_session';
+const DEMO_USER = 'admin', DEMO_PASS = '1234';
+function isLogged() { try { const s = JSON.parse(LS.getItem(SESS_KEY) || 'null'); return !!(s && s.user === DEMO_USER && s.at && (Date.now() - s.at) < 12 * 3600e3); } catch (e) { return false; } }
+function login(u, p) {
+  if (String(u).trim() === DEMO_USER && String(p) === DEMO_PASS) {
+    LS.setItem(SESS_KEY, JSON.stringify({ user: DEMO_USER, at: Date.now() }));
+    return true;
+  }
+  return false;
+}
+function logout() { LS.removeItem(SESS_KEY); }
+
+function viewLogin() {
+  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>دخول فريق الشركة</h1></div>
+    <div class="block" style="margin-top:6px">
+      <div class="block-h">بيانات الدخول</div>
+      <div class="field" id="l-user-f"><label>اسم المستخدم</label><input id="l-user" autocomplete="username" placeholder="admin"></div>
+      <div class="field" id="l-pass-f"><label>كلمة السر</label><input id="l-pass" type="password" autocomplete="current-password" placeholder="••••"></div>
+      <div class="err" id="l-err" style="display:none;color:#B3453C;font-size:11.5px;font-weight:700;padding:0 14px 6px">اسم المستخدم أو كلمة السر غلط</div>
+      <div class="pad"><button class="btn wide" data-act="login">دخول</button></div>
+    </div>
+    <div class="admin-note">نسخة تجريبية — بيانات الدخول: admin / 1234<br>الدخول ده على المتصفح بس (مش حماية حقيقية)، وفي النسخة النهائية بيتحقق على السيرفر.</div>
+    ${foot()}`;
+}
+
 /* ================= لوحة التحكم ================= */
 function adminHead(sub) {
-  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>لوحة التحكم</h1><span class="badge-count">${sub}</span></div>
+  return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>لوحة التحكم</h1>
+    <button class="mini" data-act="logout" style="margin-inline-start:auto">خروج</button>
+    <span class="badge-count">${sub}</span></div>
   <div class="admin-banner">${ICON.info}<span>التعديلات بتتحفظ على المتصفح ده بس (على نفس الجهاز). مش متزامنة مع أجهزة تانية ولا مع السيرفر.</span></div>`;
 }
 
@@ -592,6 +686,7 @@ function adminTabs() {
   </div>`;
 }
 function viewAdmin() {
+  if (!isLogged()) return viewLogin();
   return state.adminTab === 'orders' ? adminOrders() : adminItems();
 }
 
@@ -730,47 +825,79 @@ async function deleteItem(id) {
 }
 
 /* ---------- أوردرات ---------- */
+const PAY_HINT = { cod: 'كاش عند الاستلام', instapay: 'تحويل إنستاباي', card: 'بطاقة بنكية' };
+function orderStatus(o) {
+  if (o.status === 'paid') return 'paid';
+  if (o.status === 'confirmed' || o.status === 'contacted') return 'confirmed';
+  return 'new';
+}
+const STATUS_LABEL = { new: 'جديد', confirmed: 'تم التأكيد', paid: 'الدفع اتحصّل' };
+
+function waPhone(raw) {
+  let d = String(raw || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('0020')) d = d.slice(2);
+  if (d.startsWith('20')) { /* already international */ }
+  else if (d.startsWith('0')) d = '20' + d.slice(1);
+  else if (d.length === 10) d = '20' + d;
+  return /^20[0-9]{9,10}$/.test(d) ? d : null;
+}
+function waMessage(o) {
+  const total = Number(o.total).toLocaleString('en-US');
+  return `العالمية للأغذية: تم استلام أوردرك رقم ${o.code} بإجمالي ${total} ج.م — طريقة الدفع: ${PAY_SHORT[payKey(o)] || PAY_SHORT.cod} — هنكلمك لتأكيد التفاصيل. شكراً لاستخدام منتجنا.`;
+}
+
 function adminOrders() {
   const all = getOrders();
   const f = state.adminFilter;
-  const list = f === 'all' ? all : all.filter(o => o.status === f);
-  const newN = all.filter(o => o.status === 'new').length;
-  const doneN = all.filter(o => o.status === 'contacted').length;
+  const list = f === 'all' ? all : all.filter(o => orderStatus(o) === f);
+  const nNew = all.filter(o => orderStatus(o) === 'new').length;
+  const nConf = all.filter(o => orderStatus(o) === 'confirmed').length;
+  const nPaid = all.filter(o => orderStatus(o) === 'paid').length;
 
   const cards = list.length ? list.map(o => {
+    const st = orderStatus(o);
     const items = o.items.map(i => `<div class="row"><span class="k">${i.qty}×</span><span class="v">${esc(i.name)} <span style="color:#8A968A">(${esc(i.unit)})</span></span><span style="font-weight:800;color:#17532E">${money(i.price * i.qty)}</span></div>`).join('');
+    const phone = waPhone(o.customer.phone);
+    const waHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(waMessage(o))}` : '';
+    const paidTxt = st === 'paid' ? 'تم التحصيل' : 'لم يُحصّل';
     return `<div class="order">
       <div class="order-h">
         <div><div class="no">${o.code}</div><div class="time">${ago(o.createdAt)} — ${fmtTime(o.createdAt)}</div></div>
-        <span class="status ${o.status}">${o.status === 'new' ? 'جديد' : 'تم التواصل'}</span>
+        <span class="status ${st}">${STATUS_LABEL[st]}</span>
       </div>
       <div class="order-b">
         <div class="row"><span class="k">العميل</span><span class="v">${esc(o.customer.name)}</span></div>
         <div class="row"><span class="k">تليفون</span><span class="v" dir="ltr" style="text-align:right">${esc(o.customer.phone)}</span></div>
         <div class="row"><span class="k">العنوان</span><span class="v">${esc(o.customer.address)}</span></div>
-        <div class="row"><span class="k">الدفع</span><span class="v"><b class="${payKey(o) === 'instapay' ? 'paytag-inst' : ''}">${payName(o)}</b>${payKey(o) === 'instapay' ? ' <span style="color:#8A968A">— تأكيد التحويل</span>' : payKey(o) === 'card' ? ' <span style="color:#8A968A">— بوابة دفع</span>' : ''}</span></div>
+        <div class="row"><span class="k">الدفع</span><span class="v"><b class="${payKey(o) === 'instapay' ? 'paytag-inst' : ''}">${payName(o)}</b> — <span class="${st === 'paid' ? 'paidok' : 'paidno'}">${paidTxt}</span></span></div>
         ${o.customer.notes ? `<div class="row"><span class="k">ملاحظات</span><span class="v">${esc(o.customer.notes)}</span></div>` : ''}
         <div style="border-top:1px dashed #E9E2D2;margin:5px 0 3px"></div>
         ${items}
       </div>
-      <div class="order-f">
-        <button class="sbtn ${o.status === 'contacted' ? 'undo' : ''}" data-act="toggle" data-id="${o.id}">
-          ${o.status === 'new' ? 'تم التواصل ✓' : 'رجّع جديد'}</button>
+      <div class="order-f" style="flex-wrap:wrap;gap:7px">
+        ${st === 'new' ? `<button class="sbtn" data-act="ostatus" data-id="${o.id}" data-s="confirmed">تأكيد الأوردر</button>` : ''}
+        ${st === 'confirmed' ? `<button class="sbtn" data-act="ostatus" data-id="${o.id}" data-s="paid">تأكيد استلام الدفع</button>` : ''}
+        ${st === 'paid' ? `<span class="sbtn done-chip">✓ ${STATUS_LABEL.paid}</span>` : ''}
+        ${phone
+          ? `<a class="sbtn wa" href="${waHref}" target="_blank" rel="noopener">أرسل تأكيد واتساب</a>`
+          : `<span class="sbtn wa off" aria-disabled="true">أرسل تأكيد واتساب</span>`}
         <span class="tot">${money(o.total)} ج.م</span>
       </div>
+      ${phone ? '' : `<div class="wanote">رقم التليفون مش صالح لإرسال واتساب — صحّح الرقم أو كلم العميل عادي.</div>`}
     </div>`;
-  }).join('') : `<div class="empty"><div class="ic">${ICON.box}</div><h3>مفيش أوردرات هنا</h3><p>${f === 'new' ? 'مفيش أوردرات جديدة حاليًا' : 'لسه مفيش أوردر في الحالة دي'}</p></div>`;
+  }).join('') : `<div class="empty"><div class="ic">${ICON.box}</div><h3>مفيش أوردرات هنا</h3><p>لسه مفيش أوردر في الحالة دي</p></div>`;
 
-  const tab = (k, label, n) => `<button class="tab ${f === k ? 'on' : ''}" data-act="afilter" data-f="${k}">${label}${n !== null ? ' (' + n + ')' : ''}</button>`;
+  const tab = (k, label, n) => `<button class="tab ${f === k ? 'on' : ''}" data-act="afilter" data-f="${k}">${label} (${n})</button>`;
 
   return `${adminHead(all.length + ' أوردر')}
     ${adminTabs()}
     <div class="stats">
       <div class="stat"><b>${all.length}</b><span>إجمالي الأوردرات</span></div>
-      <div class="stat"><b style="color:#A6611C">${newN}</b><span>جديد</span></div>
-      <div class="stat"><b>${doneN}</b><span>تم التواصل</span></div>
+      <div class="stat"><b style="color:#A6611C">${nNew}</b><span>جديد</span></div>
+      <div class="stat"><b>${nConf}</b><span>تم التأكيد</span></div>
+      <div class="stat"><b>${nPaid}</b><span>الدفع اتحصّل</span></div>
     </div>
-    <div class="tabs">${tab('all', 'الكل', all.length)}${tab('new', 'جديد', newN)}${tab('contacted', 'تم التواصل', doneN)}</div>
+    <div class="tabs">${tab('all', 'الكل', all.length)}${tab('new', 'جديد', nNew)}${tab('confirmed', 'تم التأكيد', nConf)}${tab('paid', 'الدفع اتحصّل', nPaid)}</div>
     ${cards}
     <div class="admin-note">الأوردرات محفوظة على المتصفح ده (نسخة عرض محلية).<br>في النسخة النهائية بتوصل على لوحة الإدارة + إشعار واتساب.</div>
     ${foot()}`;
@@ -785,6 +912,7 @@ function route(keepScroll) {
   else if (parts[0] === 'p' && parts[1]) { pQty = 1; html = viewProduct(parts[1]); }
   else if (parts[0] === 'cart') html = viewCart();
   else if (parts[0] === 'done' && parts[1]) html = viewDone(parts[1]);
+  else if (parts[0] === 'admin' && !isLogged()) html = viewLogin();
   else if (parts[0] === 'admin' && parts[1] === 'new') html = viewItemForm('new');
   else if (parts[0] === 'admin' && parts[1] === 'edit' && parts[2]) html = viewItemForm(parts[2]);
   else if (parts[0] === 'admin') html = viewAdmin();
@@ -842,6 +970,22 @@ document.addEventListener('click', e => {
   else if (act === 'submit') { submitOrder(); }
   else if (act === 'afilter') { state.adminFilter = el.dataset.f; route(true); }
   else if (act === 'atab') { state.adminTab = el.dataset.t; route(); }
+  else if (act === 'login') {
+    const u = ($('#l-user') || {}).value || '', pw = ($('#l-pass') || {}).value || '';
+    if (login(u, pw)) { toast('أهلاً — دخلت لوحة التحكم'); route(); }
+    else { const e = document.getElementById('l-err'); if (e) e.style.display = ''; toast('بيانات الدخول غلط'); }
+  }
+  else if (act === 'logout') { logout(); toast('خرجت من لوحة التحكم'); location.hash = '#/admin'; route(); }
+  else if (act === 'ostatus') {
+    const os = getOrders(); const o = os.find(x => x.id === id);
+    if (o) {
+      o.status = el.dataset.s === 'paid' ? 'paid' : 'confirmed';
+      setOrders(os);
+      storageGuard(Store.updateOrder(o), 'حالة الأوردر');
+      toast(o.status === 'paid' ? 'اتسجل: الدفع اتحصّل ✓' : 'اتسجل: تم تأكيد الأوردر ✓');
+    }
+    route(true);
+  }
   else if (act === 'ptoggle') {
     const p = P(id); if (!p) return;
     p.visible = p.visible === false;
@@ -861,11 +1005,7 @@ document.addEventListener('click', e => {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('تم تنزيل ملف المنيو');
   }
-  else if (act === 'toggle') {
-    const os = getOrders(); const o = os.find(x => x.id === id);
-    if (o) { o.status = o.status === 'new' ? 'contacted' : 'new'; setOrders(os); toast(o.status === 'contacted' ? 'اتسجل: تم التواصل ✓' : 'رجّع جديد'); }
-    route(true);
-  }
+
 });
 
 document.addEventListener('input', e => {
