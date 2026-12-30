@@ -1,0 +1,49 @@
+{
+  "name": "لوحة تحكم العالمية",
+  "short_name": "لوحة العالمية",
+  "description": "لوحة تحكم أوردرات العالمية للأغذية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#FAF6EC",
+  "theme_color": "#17532E",
+  "categories": [
+    "food",
+    "shopping",
+    "business"
+  ],
+  "icons": [
+    {
+      "src": "./icon-admin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الأوردرات",
+      "short_name": "الأوردرات",
+      "url": "./admin.html#/admin"
+    },
+    {
+      "name": "الأصناف",
+      "short_name": "الأصناف",
+      "url": "./admin.html#/admin"
+    }
+  ],
+  "id": "./admin.html"
+}
