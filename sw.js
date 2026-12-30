@@ -1,5 +1,5 @@
 /* العالمية للأغذية — service worker */
-const VERSION = 'alamia-v3';
+const VERSION = 'alamia-v4';
 const SHELL = [
   './',
   './index.html',
@@ -55,6 +55,20 @@ self.addEventListener('fetch', e => {
         return res;
       }).catch(() => hit);
       return hit || net;
+    })
+  );
+});
+
+/* ---------- إشعار الأوردر ---------- */
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) {
+        if ('focus' in c) { try { c.navigate(target); } catch (err) {} return c.focus(); }
+      }
+      return self.clients.openWindow(target);
     })
   );
 });
