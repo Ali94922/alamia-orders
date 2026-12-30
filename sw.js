@@ -1,8 +1,10 @@
 /* العالمية للأغذية — service worker */
-const VERSION = 'alamia-v9';
+const VERSION = 'alamia-v11';
 const SHELL = [
   './',
   './index.html',
+  './admin.html',
+  './manifest-admin.webmanifest',
   './app.js',
   './config.js',
   './bg-header.webp',
@@ -13,7 +15,9 @@ const SHELL = [
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
-  './icon-maskable-512.png'
+  './icon-maskable-512.png',
+  './icon-admin-192.png',
+  './icon-admin-512.png'
 ];
 
 self.addEventListener('install', e => {
