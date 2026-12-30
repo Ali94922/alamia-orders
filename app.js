@@ -774,7 +774,9 @@ function readImageFile(file, cb) {
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
-      cb(cv.toDataURL('image/jpeg', 0.82));
+      let out = cv.toDataURL('image/webp', 0.8);
+      if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', 0.82);
+      cb(out);
     };
     img.onerror = () => toast('الصورة مش مقروءة');
     img.src = fr.result;
