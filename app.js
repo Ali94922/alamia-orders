@@ -91,6 +91,12 @@ const money = n => Number(n).toLocaleString('en-US');
 const catName = id => (CATS.find(c => c.id === id) || {}).name || 'بدون قسم';
 const MENU = () => PRODUCTS.filter(p => p.visible !== false);
 const imgFor = p => p.img || ph(p.cat);
+const PAY = {
+  cod:      { name: 'الدفع عند الاستلام', hint: 'بتدفع لما الأوردر يوصلك' },
+  instapay: { name: 'إنستاباي / تحويل',  hint: 'فريق البيع هيتواصل معاك لتأكيد التحويل' }
+};
+const payKey = o => (o && o.payment && PAY[o.payment]) ? o.payment : 'cod';
+const payName = o => PAY[payKey(o)].name;
 const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
 /* ---------- تخزين محلي: IndexedDB مع بديل localStorage ---------- */
@@ -401,10 +407,26 @@ function viewCart() {
   </div>
 
   <div class="block">
+    <div class="block-h">طريقة الدفع</div>
+    <div class="paywrap">
+      <label class="payopt">
+        <input type="radio" name="pay" value="cod" checked>
+        <span class="paybox"><b>${PAY.cod.name}</b><i>${PAY.cod.hint}</i></span>
+      </label>
+      <label class="payopt">
+        <input type="radio" name="pay" value="instapay">
+        <span class="paybox"><b>${PAY.instapay.name}</b><i>${PAY.instapay.hint}</i></span>
+      </label>
+    </div>
+    <div class="paynote" id="paynote" hidden>مفيش بوابة دفع أونلاين في النسخة التجريبية — التحويل بيتأكد مع فريق البيع قبل التسليم.</div>
+  </div>
+
+  <div class="block">
     <div class="block-h">ملخص الأوردر</div>
     <div class="sum"><span>عدد الأصناف</span><span>${ids.length}</span></div>
     <div class="sum"><span>عدد الوحدات</span><span>${cartCount()}</span></div>
     <div class="sum"><span>التوصيل</span><span>يتحدد مع فريق المبيعات</span></div>
+    <div class="sum"><span>طريقة الدفع</span><span id="pay-sum">${PAY.cod.name}</span></div>
     <div class="sum total"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
     <div class="pad"><button class="btn wide" data-act="submit">إرسال الأوردر</button></div>
   </div>
@@ -418,6 +440,8 @@ function submitOrder() {
   const phone = $('#c-phone').value.replace(/[\s-]/g, '');
   const addr = $('#c-addr').value.trim();
   const notes = $('#c-notes').value.trim();
+  const payEl = document.querySelector('input[name=pay]:checked');
+  const payment = payEl && PAY[payEl.value] ? payEl.value : 'cod';
   const bad = [];
   const mark = (fid, ok) => { $('#' + fid).classList.toggle('bad', !ok); if (!ok) bad.push(fid); };
   mark('f-name', name.length >= 3);
@@ -433,7 +457,7 @@ function submitOrder() {
   const code = `ORD-${String(now.getDate()).padStart(2, '0')}${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(3, '0')}`;
   const order = {
     id: 'o' + Date.now(), code, createdAt: now.toISOString(), status: 'new',
-    customer: { name, phone, address: addr, notes }, items,
+    customer: { name, phone, address: addr, notes }, payment, items,
     total: items.reduce((s, i) => s + i.price * i.qty, 0)
   };
   orders.unshift(order); setOrders(orders); setCart({});
@@ -464,6 +488,7 @@ function viewDone(id) {
       <div class="items-mini" style="padding-top:8px">
         <div><span>العنوان</span><span style="text-align:left">${esc(o.customer.address)}</span></div>
         ${o.customer.notes ? `<div><span>ملاحظات</span><span style="text-align:left">${esc(o.customer.notes)}</span></div>` : ''}
+        <div><span>طريقة الدفع</span><span style="text-align:left">${payName(o)}${payKey(o) === 'instapay' ? ' — في انتظار تأكيد التحويل' : ''}</span></div>
         <div><span>الحالة</span><span style="text-align:left">جديد — في انتظار التواصل</span></div>
       </div>
       <div style="height:10px"></div>
@@ -641,6 +666,7 @@ function adminOrders() {
         <div class="row"><span class="k">العميل</span><span class="v">${esc(o.customer.name)}</span></div>
         <div class="row"><span class="k">تليفون</span><span class="v" dir="ltr" style="text-align:right">${esc(o.customer.phone)}</span></div>
         <div class="row"><span class="k">العنوان</span><span class="v">${esc(o.customer.address)}</span></div>
+        <div class="row"><span class="k">الدفع</span><span class="v"><b class="${payKey(o) === 'instapay' ? 'paytag-inst' : ''}">${payName(o)}</b>${payKey(o) === 'instapay' ? ' <span style="color:#8A968A">— تأكيد التحويل</span>' : ''}</span></div>
         ${o.customer.notes ? `<div class="row"><span class="k">ملاحظات</span><span class="v">${esc(o.customer.notes)}</span></div>` : ''}
         <div style="border-top:1px dashed #E9E2D2;margin:5px 0 3px"></div>
         ${items}
@@ -688,6 +714,14 @@ function route(keepScroll) {
 /* ---------- أحداث ---------- */
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.name === 'pay') {
+    const note = document.getElementById('paynote');
+    const sum = document.getElementById('pay-sum');
+    const k = PAY[t.value] ? t.value : 'cod';
+    if (note) note.hidden = k !== 'instapay';
+    if (sum) sum.textContent = PAY[k].name;
+    return;
+  }
   if (t.id === 'p-img-file' && t.files && t.files[0]) {
     readImageFile(t.files[0], d => {
       pendingImg = d; pendingImgCleared = false;
