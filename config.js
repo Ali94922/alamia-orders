@@ -6,7 +6,12 @@
    مفيش أي كود في الواجهة محتاج يتغيّر.
 */
 window.APP_CONFIG = {
-  mode: 'local',
+  mode: 'firebase',
+  /* إعدادات فايربيست (مشروع alamia-orders-app على خطة Spark المجانية) */
+  firebase: {
+    projectId: 'alamia-orders-app',
+    apiKey: 'AIzaSyBzKnQmTo9Ev-TP1YFL-w2l8kx4PL5LFA'
+  },
   /* رقم إنستاباي اللي العملاء بيحوّلوا عليه — رقم تجربة، غيّره هنا بس */
   instapay: {
     number: '01063863717',

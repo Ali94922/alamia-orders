@@ -241,8 +241,73 @@ async function api(path, opts = {}) {
   } finally { clearTimeout(t); }
 }
 
+
+/* ================= وضع فايربيست (تخزين أونلاين) =================
+   الأوردرات والمنيو بيتخزنوا في Cloud Firestore (خطة Spark المجانية)
+   عشان كل الأجهزة تشوف نفس البيانات. */
+const FB = Object.assign({ projectId: '', apiKey: '' },
+  (typeof window !== 'undefined' && window.APP_CONFIG && window.APP_CONFIG.firebase) || {});
+const fbBase = () => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
+
+function toFs(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'string') return { stringValue: v };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toFs) } };
+  if (typeof v === 'object') {
+    const f = {};
+    Object.keys(v).forEach(k => { if (v[k] !== undefined) f[k] = toFs(v[k]); });
+    return { mapValue: { fields: f } };
+  }
+  return { stringValue: String(v) };
+}
+function fromFs(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFs);
+  if ('mapValue' in v) {
+    const o = {}, f = v.mapValue.fields || {};
+    Object.keys(f).forEach(k => { o[k] = fromFs(f[k]); });
+    return o;
+  }
+  return null;
+}
+const toFields = obj => {
+  const f = {};
+  Object.keys(obj).forEach(k => { if (obj[k] !== undefined) f[k] = toFs(obj[k]); });
+  return f;
+};
+const fromDoc = d => {
+  const o = {}, f = (d && d.fields) || {};
+  Object.keys(f).forEach(k => { o[k] = fromFs(f[k]); });
+  return o;
+};
+
+async function fsRequest(path, opts = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), CFG.timeoutMs || 12000);
+  const sep = path.indexOf('?') >= 0 ? '&' : '?';
+  const url = fbBase() + '/' + path + sep + 'key=' + encodeURIComponent(FB.apiKey);
+  try {
+    const res = await fetch(url, Object.assign({
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json' }
+    }, opts, { body: opts.body ? JSON.stringify(opts.body) : undefined }));
+    if (res.status === 404) return null;
+    const txt = await res.text();
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + txt.slice(0, 160));
+    return txt ? JSON.parse(txt) : null;
+  } finally { clearTimeout(t); }
+}
+
 const Store = {
-  mode: CFG.mode === 'remote' ? 'remote' : 'local',
+  mode: CFG.mode === 'remote' ? 'remote' : (CFG.mode === 'firebase' ? 'firebase' : 'local'),
 
   /* ---------- محلي ---------- */
   local: {
@@ -266,7 +331,49 @@ const Store = {
     async updateOrder(o) { return await api('/orders/' + encodeURIComponent(o.id), { method: 'PATCH', body: { status: o.status, payment: o.payment } }); }
   },
 
-  get impl() { return this.mode === 'remote' ? this.remote : this.local; },
+  /* ---------- فايربيست ---------- */
+  firebase: {
+    async products() {
+      const r = await fsRequest('meta/menu');
+      const v = r && r.fields && r.fields.products ? fromFs(r.fields.products) : null;
+      return Array.isArray(v) ? v : null;
+    },
+    async saveProducts(list) {
+      await fsRequest('meta/menu?updateMask.fieldPaths=products', { method: 'PATCH', body: { fields: { products: toFs(list) } } });
+      return true;
+    },
+    async cats() {
+      const r = await fsRequest('meta/menu');
+      const v = r && r.fields && r.fields.cats ? fromFs(r.fields.cats) : null;
+      return Array.isArray(v) ? v : null;
+    },
+    async saveCats(list) {
+      await fsRequest('meta/menu?updateMask.fieldPaths=cats', { method: 'PATCH', body: { fields: { cats: toFs(list) } } });
+      return true;
+    },
+    async orders() {
+      const out = [];
+      let token = '';
+      for (let i = 0; i < 10; i++) {
+        const q = 'orders?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : '');
+        const r = await fsRequest(q);
+        (r && r.documents ? r.documents : []).forEach(d => out.push(fromDoc(d)));
+        token = (r && r.nextPageToken) || '';
+        if (!token) break;
+      }
+      out.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      return out;
+    },
+    async createOrder(o) {
+      await fsRequest('orders?documentId=' + encodeURIComponent(o.id), { method: 'POST', body: { fields: toFields(o) } });
+      return o;
+    },
+    async updateOrder(o) {
+      await fsRequest('orders/' + encodeURIComponent(o.id), { method: 'PATCH', body: { fields: toFields(o) } });
+      return o;
+    }
+  },
+  get impl() { return this.mode === 'remote' ? this.remote : this.mode === 'firebase' ? this.firebase : this.local; },
   async products() { return await this.impl.products(); },
   async saveProducts(l) { return await this.impl.saveProducts(l); },
   async cats() { return await this.impl.cats(); },
@@ -292,12 +399,39 @@ async function loadData() {
   if (Array.isArray(p) && p.length) {
     PRODUCTS = p.map(x => ({ ...x, visible: x.visible !== false }));
   } else {
-    PRODUCTS = SEED_PRODUCTS.map(x => ({ ...x, visible: true }));
+    /* لو مفيش منيو أونلاين، ناخد المنيو المحفوظ على المتصفح (لو موجود) قبل البذرة */
+    let localMenu = null;
+    if (Store.mode === 'firebase') { try { localMenu = await kvGet('products'); } catch (e) {} }
+    PRODUCTS = (Array.isArray(localMenu) && localMenu.length)
+      ? localMenu.map(x => ({ ...x, visible: x.visible !== false }))
+      : SEED_PRODUCTS.map(x => ({ ...x, visible: true }));
     await storageGuard(Store.saveProducts(PRODUCTS), 'المنيو');
   }
   try { const os = await Store.orders(); ORDERS = Array.isArray(os) ? os : []; } catch (e) { ORDERS = []; }
+  await migrateLocalOrders();
   dataReady = true;
 }
+
+/* ---------- نقل الأوردرات القديمة من المتصفح للسحابة (مرة واحدة) ---------- */
+async function migrateLocalOrders() {
+  if (Store.mode !== 'firebase') return;
+  if (LS.getItem('alamia_cloud_migrated_v1')) return;
+  try {
+    let local = [];
+    try { local = JSON.parse(LS.getItem(ORD_KEY)) || []; } catch (e) {}
+    if (Array.isArray(local) && local.length) {
+      const have = {};
+      ORDERS.forEach(o => { if (o && o.id) have[String(o.id)] = 1; });
+      const missing = local.filter(o => o && o.id && !have[String(o.id)]);
+      for (const o of missing) {
+        try { await Store.createOrder(o); ORDERS.push(o); } catch (e) {}
+      }
+      if (missing.length) ORDERS.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    }
+    LS.setItem('alamia_cloud_migrated_v1', '1');
+  } catch (e) {}
+}
+
 const saveProducts = () => storageGuard(Store.saveProducts(PRODUCTS), 'المنيو');
 const saveCats = () => storageGuard(Store.saveCats(CATS), 'الأقسام');
 
@@ -600,7 +734,7 @@ function viewCart() {
     <div class="sum total"><span>الإجمالي</span><b>${money(cartTotal())} ج.م</b></div>
     <div class="pad"><button class="btn wide" data-act="submit">إرسال الأوردر</button></div>
   </div>
-  <div class="admin-note">الأسعار تجريبية للعرض. الأوردر بيتسجل على المتصفح ده وهنكلمك على التليفون لتأكيد التفاصيل والتوصيل.</div>
+  <div class="admin-note">الأسعار تجريبية للعرض. الأوردر بيتسجل أونلاين على طول وفريق البيع بيشوفه، وهنكلمك على التليفون لتأكيد التفاصيل والتوصيل.</div>
   ${foot()}`;
 }
 
@@ -945,7 +1079,7 @@ function adminOrders() {
     </div>
     <div class="tabs">${tab('all', 'الكل', all.length)}${tab('new', 'جديد', nNew)}${tab('awaiting', 'بانتظار الدفع', nAwait)}${tab('confirmed', 'تم التأكيد', nConf)}${tab('paid', 'الدفع اتحصّل', nPaid)}</div>
     ${cards}
-    <div class="admin-note">الأوردرات محفوظة على المتصفح ده (نسخة عرض محلية).<br>في النسخة النهائية بتوصل على لوحة الإدارة + إشعار واتساب.</div>
+    <div class="admin-note">الأوردرات محفوظة أونلاين — أي جهاز يفتح اللوحة بيشوف نفس الأوردرات (بتتحدّث لوحدها كل شوية).</div>
     ${foot()}`;
 }
 
@@ -1142,6 +1276,27 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+
+/* ---------- تحديث تلقائي للأوردرات في اللوحة (وضع السحابة) ---------- */
+let _ordersPoll = null;
+async function refreshOrders() {
+  if (Store.mode !== 'firebase' || !dataReady) return;
+  try {
+    const os = await Store.orders();
+    const next = Array.isArray(os) ? os : [];
+    if (JSON.stringify(next) !== JSON.stringify(ORDERS)) {
+      setOrders(next);
+      if (location.hash === '#/admin') route(true);
+    }
+  } catch (e) {}
+}
+function startOrdersPoll() {
+  if (_ordersPoll || Store.mode !== 'firebase') return;
+  _ordersPoll = setInterval(() => { if (!document.hidden) refreshOrders(); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOrders(); });
+  window.addEventListener('focus', () => refreshOrders());
+}
+
 /* ---------- الإقلاع ---------- */
 (async function boot() {
   if (window.ALAMIA_ADMIN_APP && (!location.hash || location.hash === '#' || location.hash === '#/')) {
@@ -1149,6 +1304,7 @@ if ('serviceWorker' in navigator) {
   }
   await loadData();
   route();
+  startOrdersPoll();
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
   if (isIOS && !standalone() && !installHiddenRecently()) showInstallBanner(true);
 })();
