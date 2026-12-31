@@ -838,7 +838,7 @@ function adminHead(sub) {
   return `<div class="page-head"><a class="back" href="#/">${ICON.back}</a><h1>لوحة التحكم</h1>
     <button class="mini" data-act="logout" style="margin-inline-start:auto">خروج</button>
     <span class="badge-count">${sub}</span></div>
-  <div class="admin-banner">${ICON.info}<span>التعديلات بتتحفظ على المتصفح ده بس (على نفس الجهاز). مش متزامنة مع أجهزة تانية ولا مع السيرفر.</span></div>`;
+  <div class="admin-banner">${ICON.info}<span>التعديلات بتتحفظ أونلاين — أي جهاز يفتح اللوحة بيشوف نفس الأصناف والأسعار.</span></div>`;
 }
 
 function adminTabs() {
